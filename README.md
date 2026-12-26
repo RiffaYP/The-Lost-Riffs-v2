@@ -19,10 +19,8 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
 - **Equipped Back-Slung Guitar:** Picking up the **Guitar** collectible immediately mounts it diagonally across the player's back with a leather strap, then transitions smoothly to the front during the stage riff and climax.
 - **Compressed Real-Rigged NPCs:** **Emma** and **Jason** use compressed Mixamo-rigged FBX models with embedded 1024px WebP textures (`scripts/compress-fbx.py`), shrinking them from ~99 MB combined down to **~6.6 MB total** (`emma.fbx` 3.31 MB, `jason.fbx` 3.35 MB) while preserving full skeletons, `Idle`/`Walk` animations, and damped head-look tracking.
 - **Living Crowd & Stage Bandmates:** Animated **Drummer** and **Bassist** grooving on stage at ~118 BPM, **6 barricade fans** who bounce and raise their arms as energy climbs, plus **bar** and **main hall** patrons (`src/crowd.js`).
-- **Interactive Stage Mini-Riff:** Stepping onto the Main Stage with all 4 gear items launches an 8-note fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with overdriven Web Audio power chords, spotlight flares, guitar strum recoil, camera punch, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
-- **Audio & Polish:**
-  - 3D positional stage music (`public/track.mp3`) anchored to the stage speakers (`src/audio.js`).
-  - Zero-asset Web Audio procedural SFX for footsteps, jump/land, climbing power-chord pickups, dialogue blips, velvet-rope release, overdriven riff notes, and victory crowd cheer (`src/sfx.js`).
+- **Interactive Stage Mini-Riff:** Stepping onto the Main Stage with all 4 gear items launches an 8-note fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with spotlight flares, guitar strum recoil, camera punch, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
+- **Camera & Visual Polish:**
   - Wall-safe indoor third-person camera with ray/AABB wall pullback, subtle walk/sprint bob, dynamic sprint FOV (`58° → 62.5°`), and warm analog vignette.
   - Floorplan minimap, pickup toast stack, zone banner, live objective line, pause menu, and runtime `Low / Medium / High` graphics presets.
 
@@ -38,7 +36,6 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
 | Talk / Close Dialogue | `E` |
 | Camera Look | `Mouse` (pointer lock or drag) / `←` `→` |
 | Toggle Controls Hint | `H` |
-| Mute / Unmute Audio | `M` |
 | Pause / Resume | `Esc` / `P` (or top-right `II` button) |
 | Final Riff (on stage) | `A` `S` `D` `F` (or tap/click lane / `Space` auto-lane) |
 | Skip Final Riff | `Enter` |
@@ -55,9 +52,8 @@ Touch devices automatically enable an analog overlay (also toggleable anytime in
 ## Tech Stack
 
 - **Vite 8** (dev server & production bundler)
-- **Three.js** (`^0.187.0` — WebGL rendering, `FBXLoader`, `PositionalAudio`, `AnimationMixer`)
+- **Three.js** (`^0.187.0` — WebGL rendering, `FBXLoader`, `AnimationMixer`)
 - **Tailwind CSS v4** (`@tailwindcss/vite`)
-- **Web Audio API** (zero-asset procedural rock SFX & overdrive waveshaping)
 - **Python + Pillow** (offline Binary FBX embedded PNG → WebP compressor)
 
 ---
@@ -71,7 +67,6 @@ the-lost-riffs-v2/
 ├── vite.config.js              # Vite + Tailwind v4 config (base: './')
 ├── public/
 │   ├── favicon.svg
-│   ├── track.mp3               # Stage positional music track
 │   └── models/
 │       ├── male_character_rigged.fbx
 │       ├── Idle.fbx / Walking_male.fbx / Run.fbx / Jumping.fbx
@@ -94,8 +89,6 @@ the-lost-riffs-v2/
     ├── npc.js                  # Emma & Jason Mixamo-rigged NPC system
     ├── crowd.js                # Stage bandmates & reactive club patrons
     ├── climax.js               # Interactive 8-note Stage Mini-Riff minigame
-    ├── audio.js                # 3D positional stage music controller
-    ├── sfx.js                  # Procedural Web Audio rock SFX synthesizer
     ├── ui.js                   # Vintage club HUD, minimap, vignette & menus
     └── style.css               # Tailwind import, panel styling & animations
 ```
@@ -133,7 +126,7 @@ node scripts/check-npcs.mjs
 
 ### Deploy to Vercel
 1. Import `https://github.com/RiffaYP/The-Lost-Riffs-v2` in [Vercel](https://vercel.com/new).
-2. Vercel auto-detects `vercel.json` (`npm run build` → `dist/`) and serves `/models/*` and `/track.mp3` with long-term immutable caching.
+2. Vercel auto-detects `vercel.json` (`npm run build` → `dist/`) and serves `/models/*` with long-term immutable caching.
 3. Click **Deploy** to get a shareable HTTPS link.
 
 ### Deploy to GitHub Pages
