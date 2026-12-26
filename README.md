@@ -39,9 +39,16 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
 | Camera Look | `Mouse` (pointer lock or drag) / `←` `→` |
 | Toggle Controls Hint | `H` |
 | Mute / Unmute Audio | `M` |
-| Pause / Resume | `Esc` / `P` |
-| Final Riff (on stage) | `A` `S` `D` `F` (or click lane / `Space` auto-lane) |
+| Pause / Resume | `Esc` / `P` (or top-right `II` button) |
+| Final Riff (on stage) | `A` `S` `D` `F` (or tap/click lane / `Space` auto-lane) |
 | Skip Final Riff | `Enter` |
+
+### Mobile Touch Controls
+Touch devices automatically enable an analog overlay (also toggleable anytime in **Pause → Touch Controls**):
+- **Left thumb:** virtual analog joystick (push past ~82% for auto-sprint).
+- **Right side drag:** smooth camera orbit look.
+- **Right buttons:** **Jump** and contextual **Talk / Close** (lights up amber near Emma or Jason).
+- Graphics default to `Medium` (`Low` on devices reporting `<= 4 GB` RAM) and can be switched live.
 
 ---
 
@@ -122,8 +129,21 @@ node scripts/check-npcs.mjs
 
 ---
 
+## Deployment
+
+### Deploy to Vercel
+1. Import `https://github.com/RiffaYP/The-Lost-Riffs-v2` in [Vercel](https://vercel.com/new).
+2. Vercel auto-detects `vercel.json` (`npm run build` → `dist/`) and serves `/models/*` and `/track.mp3` with long-term immutable caching.
+3. Click **Deploy** to get a shareable HTTPS link.
+
+### Deploy to GitHub Pages
+1. In your repository on GitHub, open **Settings → Pages → Build and deployment**.
+2. Set **Source** to **GitHub Actions**.
+3. Every push to `main` runs `.github/workflows/deploy.yml` and publishes `dist/` automatically (`vite.config.js` uses `base: './'`).
+
+---
+
 ## Notes & Next Ideas
 
 - Asset compression script (`scripts/compress-fbx.py`) converts embedded PNG textures inside Binary FBX files to resized WebP (`<= 1024px`, quality `82`) and updates filename references in place so Three.js `FBXLoader` decodes them natively as `image/webp`.
-- The production JS bundle is ~774 kB (~205 kB gzipped), mostly from Three.js itself; Vite's 500 kB chunk warning is expected and non-blocking.
-- Potential next steps: mobile touch controls (virtual joystick + action buttons) and static deployment to Vercel / GitHub Pages.
+- The production JS bundle is ~778 kB (~206 kB gzipped), mostly from Three.js itself; Vite's 500 kB chunk warning is expected and non-blocking.
