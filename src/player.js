@@ -217,11 +217,33 @@ export class ThirdPersonCamera {
     this._currentLookAt = new THREE.Vector3()
     this._offset = new THREE.Vector3()
 
-    this.mode = 'follow' // 'menu' | 'follow' | 'climax'
+    this.mode = 'follow' // 'menu' | 'follow' | 'riff' | 'climax'
     this._modeTime = 0
     this._climaxCenter = new THREE.Vector3(0, 0.45, 13.5)
 
+    // Movement feel (bob + sprint FOV) & hit punch
+    this._moveSpeed = 0
+    this._isSprinting = false
+    this._isGrounded = true
+    this._bobPhase = 0
+    this._punch = 0
+    this._baseFov = CONFIG.camera.fov
+    this._currentFov = CONFIG.camera.fov
+    this._reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+
     this.snap()
+  }
+
+  setMovementFeel(speed, sprinting, grounded) {
+    this._moveSpeed = speed
+    this._isSprinting = sprinting
+    this._isGrounded = grounded
+  }
+
+  triggerPunch(amount = 0.22) {
+    this._punch = Math.min(0.6, this._punch + amount)
   }
 
   _clampPitch(p) {
@@ -283,6 +305,18 @@ export class ThirdPersonCamera {
 
   update(dt) {
     this._modeTime += dt
+    this._punch = Math.max(0, this._punch - dt * 2.2)
+
+    // Dynamic FOV (subtle sprint kick + riff hit punch)
+    const sprintBoost = this.mode === 'follow' && this._isSprinting && this._moveSpeed > 5.5 ? 4.5 : 0
+    const targetFov = this._reducedMotion
+      ? this._baseFov
+      : this._baseFov + sprintBoost - this._punch * 3.5
+    if (Math.abs(this._currentFov - targetFov) > 0.02) {
+      this._currentFov = THREE.MathUtils.lerp(this._currentFov, targetFov, 1 - Math.exp(-8 * dt))
+      this.camera.fov = this._currentFov
+      this.camera.updateProjectionMatrix()
+    }
 
     if (this.mode === 'menu') {
       // Atmospheric slow pan inside the Main Hall looking at the lit Main Stage
@@ -291,6 +325,26 @@ export class ThirdPersonCamera {
       const pz = -2.2 + Math.cos(t * 0.7) * 2.2
       this.camera.position.set(px, 3.15 + Math.sin(t * 0.9) * 0.25, pz)
       this._currentLookAt.set(Math.sin(t * 0.5) * 1.4, 2.0, 13.5)
+      this.camera.lookAt(this._currentLookAt)
+      return
+    }
+
+    if (this.mode === 'riff') {
+      // Dramatic low front-right concert angle framing player, guitar, drummer & banner
+      const sway = Math.sin(this._modeTime * 0.85) * 0.45
+      const shake = this._reducedMotion ? 0 : Math.sin(this._modeTime * 42) * this._punch * 0.22
+      this._desiredPos.set(
+        this._climaxCenter.x - 2.35 + sway,
+        this._climaxCenter.y + 1.42 + shake,
+        this._climaxCenter.z - 3.95,
+      )
+      this.camera.position.lerp(this._desiredPos, 1 - Math.exp(-4.5 * dt))
+      this._desiredLookAt.set(
+        this._climaxCenter.x - 0.15,
+        this._climaxCenter.y + 1.32,
+        this._climaxCenter.z + 0.35,
+      )
+      this._currentLookAt.lerp(this._desiredLookAt, 1 - Math.exp(-6.5 * dt))
       this.camera.lookAt(this._currentLookAt)
       return
     }
@@ -325,14 +379,24 @@ export class ThirdPersonCamera {
     const posBlend = 1 - Math.exp(-cfg.positionLerp * dt)
     this._smoothedTargetPos.lerp(this.target.position, posBlend)
 
+    let bobY = 0
+    if (!this._reducedMotion && this._isGrounded && this._moveSpeed > 0.6) {
+      const freq = this._isSprinting ? 11.5 : 7.8
+      this._bobPhase += dt * freq
+      bobY = Math.sin(this._bobPhase) * (this._isSprinting ? 0.055 : 0.028)
+    } else {
+      this._bobPhase = 0
+    }
+
     const origin = this._desiredLookAt.set(
       this._smoothedTargetPos.x,
-      this._smoothedTargetPos.y + cfg.lookAtHeight,
+      this._smoothedTargetPos.y + cfg.lookAtHeight + bobY * 0.5,
       this._smoothedTargetPos.z,
     )
 
     this._computeOffset(this._offset, this._smoothYaw, this._smoothPitch)
     this._desiredPos.copy(origin).add(this._offset)
+    this._desiredPos.y += bobY
 
     const safePos = this.boundaries
       ? this.boundaries.clampCameraPosition(origin, this._desiredPos)
@@ -1158,8 +1222,89 @@ export function loadPlayerCharacter(scene, playerRoot, onProgress = null) {
     if (actions.idle) actions.idle.play()
     onProgress?.(1, 'Ready!')
 
-    return { model: visualRoot, mixer, actions, clipsLoaded: Object.keys(actions).length }
+    return {
+      model: visualRoot,
+      mixer,
+      actions,
+      clipsLoaded: Object.keys(actions).length,
+      chestBone: targetBones.get('Chest') ?? null,
+    }
   })
+}
+
+/**
+ * Mounts the detailed electric guitar onto the player's Chest bone (scale 82
+ * compensates for FBX 0.01 cm->m root scaling). Transitions smoothly between
+ * 'back' (slung across shoulders while exploring) and 'front' (stage riff).
+ */
+export function createEquippedGuitar(chestBone, guitarMesh) {
+  if (!chestBone || !guitarMesh) {
+    return { setEquipped() {}, setMode() {}, update() {} }
+  }
+
+  const mount = new THREE.Group()
+  mount.name = 'EquippedGuitarMount'
+  mount.scale.setScalar(82)
+  mount.visible = false
+
+  // Dark leather strap loop around torso/shoulder
+  const strap = new THREE.Mesh(
+    new THREE.TorusGeometry(0.24, 0.024, 6, 18),
+    new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.85 }),
+  )
+  strap.scale.set(0.62, 1.35, 0.8)
+  strap.position.set(-0.04, 0.16, 0.06)
+  strap.rotation.set(0.1, 0.35, 0.45)
+  mount.add(strap)
+
+  guitarMesh.traverse((c) => {
+    if (c.isMesh) {
+      c.castShadow = true
+      c.receiveShadow = true
+    }
+  })
+  mount.add(guitarMesh)
+  chestBone.add(mount)
+
+  const poses = {
+    back: {
+      pos: new THREE.Vector3(2, -16, -15),
+      euler: new THREE.Euler(0.08, Math.PI, -0.58),
+    },
+    front: {
+      pos: new THREE.Vector3(2, -26, 20),
+      euler: new THREE.Euler(0.08, 0.18, -1.25),
+    },
+  }
+
+  let mode = 'back'
+  mount.position.copy(poses.back.pos)
+  mount.quaternion.setFromEuler(poses.back.euler)
+  const targetQuat = new THREE.Quaternion()
+  const strumQuat = new THREE.Quaternion()
+  const strumEuler = new THREE.Euler()
+
+  return {
+    setEquipped(v) {
+      mount.visible = Boolean(v)
+    },
+    setMode(m) {
+      mode = m === 'front' ? 'front' : 'back'
+    },
+    update(dt, strumPulse = 0) {
+      if (!mount.visible) return
+      const p = poses[mode]
+      const blend = 1 - Math.exp(-7 * dt)
+      mount.position.lerp(p.pos, blend)
+      targetQuat.setFromEuler(p.euler)
+      if (mode === 'front' && strumPulse > 0.001) {
+        strumEuler.set(0, 0, Math.sin(strumPulse * 14) * strumPulse * 0.16)
+        strumQuat.setFromEuler(strumEuler)
+        targetQuat.multiply(strumQuat)
+      }
+      mount.quaternion.slerp(targetQuat, blend)
+    },
+  }
 }
 
 export class PlayerAnimator {

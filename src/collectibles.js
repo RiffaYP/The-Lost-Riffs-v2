@@ -40,7 +40,7 @@ export const COLLECTIBLE_DEFS = [
   },
 ]
 
-function buildGuitarMesh() {
+export function buildGuitarMesh() {
   const g = new THREE.Group()
   const sunburstMat = new THREE.MeshStandardMaterial({
     color: 0xb85226,
