@@ -16,7 +16,6 @@ export const CONFIG = {
       emma: 'models/emma.fbx',
       jason: 'models/jason.fbx',
     },
-    trackUrl: 'track.mp3',
   },
 
   character: {
@@ -108,15 +107,6 @@ export const CONFIG = {
 
   timer: {
     totalSeconds: 15 * 60,
-  },
-
-  audio: {
-    trackUrl: 'track.mp3',
-    volume: 0.9,
-    refDistance: 7,
-    maxDistance: 52,
-    rolloffFactor: 2.0,
-    loop: true,
   },
 
   qualityPresets: {

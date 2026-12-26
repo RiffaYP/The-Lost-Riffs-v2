@@ -15,8 +15,6 @@ import { createCollectibles, checkPickups, buildGuitarMesh } from './collectible
 import { createNPCs } from './npc.js'
 import { createCrowd } from './crowd.js'
 import { createRiffMinigame } from './climax.js'
-import { createStageAudio } from './audio.js'
-import { createSfx } from './sfx.js'
 import { createInput } from './input.js'
 import { createTouchControls, detectTouchDevice } from './touch.js'
 import {
@@ -64,11 +62,6 @@ function main() {
   const player = createPlayerRoot(scene, CONFIG.player.startPosition, CONFIG.player.startYaw)
   const input = createInput()
 
-  // --- Audio & procedural rock SFX -----------------------------------------
-  const stageAudio = createStageAudio(camera, scene)
-  const sfx = createSfx(stageAudio.listener.context)
-  let muted = false
-
   // --- Collectibles, NPCs & Living Crowd -----------------------------------
   const collectibles = createCollectibles(scene)
   const items = collectibles.items
@@ -86,9 +79,6 @@ function main() {
     (pos) => crowd.resolveCollision(pos),
   ])
   controller.walls = boundaries
-  controller.onFootstep = (sprinting) => sfx.playFootstep(sprinting)
-  controller.onJump = () => sfx.playJump()
-  controller.onLand = (intensity) => sfx.playLand(intensity)
 
   const followCamera = new ThirdPersonCamera(camera, player, boundaries)
   followCamera.setMode('menu')
@@ -161,15 +151,6 @@ function main() {
     syncHudVisibility()
   }
 
-  function toggleMute() {
-    muted = !muted
-    stageAudio.setMuted(muted)
-    sfx.setMuted(muted)
-    controlsHint.setMuted(muted)
-    pauseMenu.setMuted(muted)
-  }
-
-  controlsHint.onMuteClick(toggleMute)
   controlsHint.onToggleClick(() => controlsHint.toggle())
   controlsHint.onPauseClick(() => pause())
 
@@ -177,13 +158,12 @@ function main() {
   const startScreen = createStartScreen({
     initialQuality: qualityKey,
     onQualityChange: applyQuality,
-    onStart: async () => {
+    onStart: () => {
       gameState = 'playing'
       startScreen.hide()
       followCamera.setMode('follow')
       timerUI.render(timeRemaining)
       syncHudVisibility()
-      await stageAudio.unlock()
     },
   })
 
@@ -193,7 +173,6 @@ function main() {
     onResume: () => resume(),
     onRestart: restart,
     onQualityChange: applyQuality,
-    onMuteToggle: toggleMute,
     onTouchToggle: toggleTouchControls,
   })
 
@@ -235,7 +214,6 @@ function main() {
     if (gameState !== 'playing') return
     gameState = 'paused'
     input.clearMovement()
-    stageAudio.setPaused(true)
     mouseLook?.release()
     pauseMenu.show()
     syncHudVisibility()
@@ -245,7 +223,6 @@ function main() {
     if (gameState !== 'paused') return
     gameState = 'playing'
     input.clearMovement()
-    stageAudio.setPaused(false)
     pauseMenu.hide()
     syncHudVisibility()
     timer.update(performance.now())
@@ -256,7 +233,6 @@ function main() {
     if (gameState === 'over') return
     gameState = 'over'
     input.clearMovement()
-    stageAudio.setPaused(true)
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
     mouseLook?.release()
@@ -265,16 +241,13 @@ function main() {
   }
 
   const riffMinigame = createRiffMinigame({
-    onHit: (lane, isPerfect) => {
-      sfx.playRiffNote(lane, isPerfect)
+    onHit: (_lane, isPerfect) => {
       beatKick = 1.0
       strumPulse = 1.0
       climaxFactor = Math.min(1, climaxFactor + (isPerfect ? 0.16 : 0.08))
       followCamera.triggerPunch(isPerfect ? 0.28 : 0.16)
     },
-    onMiss: () => {
-      sfx.playRiffMiss()
-    },
+    onMiss: () => {},
     onFinish: (result) => {
       lastRiffResult = result
       startClimax()
@@ -299,7 +272,6 @@ function main() {
     }
     hasGuitar = true
     climaxFactor = 0.45
-    stageAudio.setClimaxVolume()
     followCamera.setMode('riff', new THREE.Vector3(0.55, CONFIG.stage.height, 12.1))
     syncHudVisibility()
     inventoryUI.notify('HIT THE FINAL RIFF!', 2400)
@@ -314,8 +286,6 @@ function main() {
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
     mouseLook?.release()
-    stageAudio.setClimaxVolume()
-    sfx.playWinRiff()
     beatKick = 1.0
     followCamera.setMode('climax', player.position.clone())
     syncHudVisibility()
@@ -349,7 +319,6 @@ function main() {
       }
     }
     if (input.consumeToggleHints()) controlsHint.toggle()
-    if (input.consumeToggleMute()) toggleMute()
 
     const interactNow = input.consumeInteract()
 
@@ -449,7 +418,6 @@ function main() {
       }
       const newCount = gearCount()
       inventoryUI.setCollected(items)
-      sfx.playPickup(Math.max(0, newCount - 1))
 
       if (newCount === items.length) {
         inventoryUI.notify('All gear found! Head to Jason at the stage gate!', 4500)
@@ -484,7 +452,6 @@ function main() {
         interactionUI.hideDialogue()
         dialogueNpc = null
       } else if (activeNpc) {
-        sfx.playDialogue()
         npcSystem.triggerTalk(activeNpc)
         const line = activeNpc.getDialogue(items)
         interactionUI.showDialogue(activeNpc.name, activeNpc.role, line)
@@ -493,7 +460,6 @@ function main() {
         if (activeNpc.id === 'jason' && gearCount() >= items.length && !activeNpc.hasSteppedAside) {
           npcSystem.stepAside(activeNpc, 3.55)
           world.setGateOpen(true)
-          sfx.playGateOpen()
         }
       }
     }
@@ -521,7 +487,6 @@ function main() {
     collectibles,
     npcSystem,
     crowd,
-    stageAudio,
     startRiff,
     get state() {
       return gameState

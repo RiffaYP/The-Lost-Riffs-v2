@@ -68,19 +68,13 @@ export function createTimerUI() {
   }
 }
 
-/** Top-right controls reference (toggle with H) + Mute indicator (M). */
+/** Top-right controls reference (toggle with H) + Pause button. */
 export function createControlsHint() {
   const wrap = document.createElement('div')
   wrap.className = 'fixed top-3 right-3 z-20 flex flex-col items-end gap-2'
 
   const statusRow = document.createElement('div')
   statusRow.className = 'flex items-center gap-2'
-
-  const muteBtn = document.createElement('button')
-  muteBtn.className =
-    'club-panel cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#e8d9c0] hover:border-[#e8a94c]'
-  muteBtn.textContent = 'AUDIO: ON (M)'
-  statusRow.appendChild(muteBtn)
 
   const toggleBtn = document.createElement('button')
   toggleBtn.className =
@@ -118,9 +112,6 @@ export function createControlsHint() {
   }
 
   return {
-    onMuteClick(fn) {
-      muteBtn.addEventListener('click', fn)
-    },
     onToggleClick(fn) {
       toggleBtn.addEventListener('click', fn)
     },
@@ -136,11 +127,6 @@ export function createControlsHint() {
     setTouchLayout(isTouch) {
       toggleBtn.classList.toggle('hidden', isTouch)
       if (isTouch) setVisible(false)
-    },
-    setMuted(m) {
-      muteBtn.textContent = m ? 'AUDIO: OFF (M)' : 'AUDIO: ON (M)'
-      muteBtn.classList.toggle('text-[#c25444]', m)
-      muteBtn.classList.toggle('text-[#e8d9c0]', !m)
     },
   }
 }
@@ -461,14 +447,13 @@ export function createStartScreen({ initialQuality = 'high', onQualityChange, on
   }
 }
 
-/** Pause menu with Resume, Quality selector, Mute, Touch toggle, Restart. */
+/** Pause menu with Resume, Quality selector, Touch toggle, Restart. */
 export function createPauseMenu({
   initialQuality = 'high',
   initialTouch = false,
   onResume,
   onRestart,
   onQualityChange,
-  onMuteToggle,
   onTouchToggle,
 }) {
   const el = document.createElement('div')
@@ -488,7 +473,6 @@ export function createPauseMenu({
       </div>
       <div class="flex flex-col gap-2.5 w-60">
         <button data-resume class="cursor-pointer rounded-full bg-[#e8a94c] py-2.5 text-sm font-black uppercase tracking-widest text-[#140e0a] hover:bg-[#ffd080]">Resume</button>
-        <button data-mute class="cursor-pointer rounded-full border border-[#6e563b] py-2.5 text-sm font-semibold text-[#efe4cf] hover:border-[#e8a94c]">Audio: ON</button>
         <button data-touch class="cursor-pointer rounded-full border border-[#6e563b] py-2.5 text-sm font-semibold text-[#efe4cf] hover:border-[#e8a94c]">Touch Controls: ${initialTouch ? 'ON' : 'OFF'}</button>
         <button data-restart class="cursor-pointer rounded-full border border-[#6e563b] py-2.5 text-sm font-semibold text-[#cbbca6] hover:border-[#c24234] hover:text-[#f4ead8]">Restart</button>
       </div>
@@ -496,7 +480,6 @@ export function createPauseMenu({
   `
   document.body.appendChild(el)
 
-  const muteBtn = el.querySelector('[data-mute]')
   const touchBtn = el.querySelector('[data-touch]')
   const qButtons = [...el.querySelectorAll('[data-quality]')]
   function setQualityActive(q) {
@@ -515,16 +498,12 @@ export function createPauseMenu({
   )
   el.querySelector('[data-resume]').addEventListener('click', onResume)
   el.querySelector('[data-restart]').addEventListener('click', onRestart)
-  muteBtn.addEventListener('click', onMuteToggle)
   touchBtn.addEventListener('click', () => onTouchToggle?.())
 
   return {
     show: () => el.classList.remove('hidden'),
     hide: () => el.classList.add('hidden'),
     setQualityActive,
-    setMuted(m) {
-      muteBtn.textContent = m ? 'Audio: OFF' : 'Audio: ON'
-    },
     setTouchEnabled(on) {
       touchBtn.textContent = on ? 'Touch Controls: ON' : 'Touch Controls: OFF'
     },
