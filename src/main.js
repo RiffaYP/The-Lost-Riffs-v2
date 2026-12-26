@@ -18,6 +18,7 @@ import { createRiffMinigame } from './climax.js'
 import { createStageAudio } from './audio.js'
 import { createSfx } from './sfx.js'
 import { createInput } from './input.js'
+import { createTouchControls, detectTouchDevice } from './touch.js'
 import {
   createVignetteOverlay,
   createZoneHud,
@@ -38,7 +39,10 @@ import './style.css'
 // ---------------------------------------------------------------------------
 function main() {
   const container = document.querySelector('#app')
-  let qualityKey = 'high'
+  const isTouch = detectTouchDevice()
+  let qualityKey = isTouch
+    ? (navigator.deviceMemory && navigator.deviceMemory <= 4 ? 'low' : 'medium')
+    : 'high'
 
   // --- Core Three.js setup -------------------------------------------------
   const scene = new THREE.Scene()
@@ -118,12 +122,43 @@ function main() {
   const restart = () => window.location.reload()
   const gearCount = () => items.filter((i) => i.collected).length
 
+  // --- Touch Controls (auto-enabled on mobile/tablet, toggleable in Pause) -
+  const touchControls = createTouchControls({
+    canvas: renderer.domElement,
+    input,
+    orbitCamera: followCamera,
+    isEnabled: () => gameState === 'playing',
+  })
+  let touchEnabled = touchControls.isTouchDevice
+
+  controlsHint.setTouchLayout(touchEnabled)
+  minimap.setTouchLayout(touchEnabled)
+
+  function syncHudVisibility() {
+    const showHud = gameState === 'playing' || gameState === 'paused'
+    zoneHud.setVisible(showHud)
+    timerUI.setVisible(showHud)
+    controlsHint.setVisible(showHud)
+    inventoryUI.setVisible(showHud)
+    minimap.setVisible(showHud)
+    touchControls.setVisible(gameState === 'playing')
+  }
+
   function applyQuality(q) {
     qualityKey = q
     world.applyQuality(q, renderer)
     crowd.applyQuality(q)
     startScreen.setQualityActive(q)
     pauseMenu.setQualityActive(q)
+  }
+
+  function toggleTouchControls() {
+    touchEnabled = !touchEnabled
+    touchControls.setEnabled(touchEnabled)
+    controlsHint.setTouchLayout(touchEnabled)
+    minimap.setTouchLayout(touchEnabled)
+    pauseMenu.setTouchEnabled(touchEnabled)
+    syncHudVisibility()
   }
 
   function toggleMute() {
@@ -136,6 +171,7 @@ function main() {
 
   controlsHint.onMuteClick(toggleMute)
   controlsHint.onToggleClick(() => controlsHint.toggle())
+  controlsHint.onPauseClick(() => pause())
 
   // --- Start / Pause / Win / Game Over screens -----------------------------
   const startScreen = createStartScreen({
@@ -146,16 +182,19 @@ function main() {
       startScreen.hide()
       followCamera.setMode('follow')
       timerUI.render(timeRemaining)
+      syncHudVisibility()
       await stageAudio.unlock()
     },
   })
 
   const pauseMenu = createPauseMenu({
     initialQuality: qualityKey,
+    initialTouch: touchEnabled,
     onResume: () => resume(),
     onRestart: restart,
     onQualityChange: applyQuality,
     onMuteToggle: toggleMute,
+    onTouchToggle: toggleTouchControls,
   })
 
   const winScreen = createWinScreen({ onRestart: restart })
@@ -199,6 +238,7 @@ function main() {
     stageAudio.setPaused(true)
     mouseLook?.release()
     pauseMenu.show()
+    syncHudVisibility()
   }
 
   function resume() {
@@ -207,6 +247,7 @@ function main() {
     input.clearMovement()
     stageAudio.setPaused(false)
     pauseMenu.hide()
+    syncHudVisibility()
     timer.update(performance.now())
     timer.getDelta()
   }
@@ -219,6 +260,7 @@ function main() {
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
     mouseLook?.release()
+    syncHudVisibility()
     gameOverScreen.show()
   }
 
@@ -259,6 +301,7 @@ function main() {
     climaxFactor = 0.45
     stageAudio.setClimaxVolume()
     followCamera.setMode('riff', new THREE.Vector3(0.55, CONFIG.stage.height, 12.1))
+    syncHudVisibility()
     inventoryUI.notify('HIT THE FINAL RIFF!', 2400)
     riffMinigame.start()
   }
@@ -275,6 +318,7 @@ function main() {
     sfx.playWinRiff()
     beatKick = 1.0
     followCamera.setMode('climax', player.position.clone())
+    syncHudVisibility()
     inventoryUI.notify("SHOWTIME! Let's rock!", 2600)
   }
 
@@ -295,8 +339,14 @@ function main() {
     elapsed += dt
 
     if (input.consumePause()) {
-      if (gameState === 'playing') pause()
-      else if (gameState === 'paused') resume()
+      if (gameState === 'playing' && interactionUI.isDialogueOpen()) {
+        interactionUI.hideDialogue()
+        dialogueNpc = null
+      } else if (gameState === 'playing') {
+        pause()
+      } else if (gameState === 'paused') {
+        resume()
+      }
     }
     if (input.consumeToggleHints()) controlsHint.toggle()
     if (input.consumeToggleMute()) toggleMute()
@@ -330,6 +380,7 @@ function main() {
       }
       if (climaxTimer >= 2.4) {
         gameState = 'won'
+        syncHudVisibility()
         winScreen.show(timeRemaining, lastRiffResult)
       }
     } else if (gameState === 'menu') {
@@ -337,14 +388,16 @@ function main() {
       if (playerAnimator) playerAnimator.tick(dt)
     }
 
-    beatKick = Math.max(0, beatKick - dt * 3.4)
-    strumPulse = Math.max(0, strumPulse - dt * 2.8)
-    equippedGuitar?.update(dt, strumPulse)
-    crowd.update(elapsed, dt, crowdEnergy, beatKick)
-    npcSystem.update(elapsed, dt, player.position)
-    collectibles.animate(elapsed, dt)
-    world.update(elapsed, dt, climaxFactor)
-    minimap.render(elapsed, player.position, player.rotation.y, items, npcSystem.npcs)
+    if (gameState !== 'paused') {
+      beatKick = Math.max(0, beatKick - dt * 3.4)
+      strumPulse = Math.max(0, strumPulse - dt * 2.8)
+      equippedGuitar?.update(dt, strumPulse)
+      crowd.update(elapsed, dt, crowdEnergy, beatKick)
+      npcSystem.update(elapsed, dt, player.position)
+      collectibles.animate(elapsed, dt)
+      world.update(elapsed, dt, climaxFactor)
+      minimap.render(elapsed, player.position, player.rotation.y, items, npcSystem.npcs)
+    }
 
     renderer.render(scene, camera)
   }
@@ -421,6 +474,10 @@ function main() {
       activeNpc !== null && !interactionUI.isDialogueOpen(),
       activeNpc ? `Talk to ${activeNpc.name}` : 'Talk',
     )
+    touchControls.setInteractHighlight(
+      activeNpc !== null || interactionUI.isDialogueOpen(),
+      interactionUI.isDialogueOpen() ? 'Close' : 'Talk',
+    )
 
     if (interactNow) {
       if (interactionUI.isDialogueOpen()) {
@@ -449,6 +506,7 @@ function main() {
 
   timerUI.render(timeRemaining)
   inventoryUI.setCollected(items)
+  syncHudVisibility()
   animate()
 
   window.game = {
