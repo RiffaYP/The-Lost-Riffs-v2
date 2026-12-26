@@ -9,13 +9,17 @@ import {
   createMouseLook,
   loadPlayerCharacter,
   PlayerAnimator,
+  createEquippedGuitar,
 } from './player.js'
-import { createCollectibles, checkPickups } from './collectibles.js'
+import { createCollectibles, checkPickups, buildGuitarMesh } from './collectibles.js'
 import { createNPCs } from './npc.js'
+import { createCrowd } from './crowd.js'
+import { createRiffMinigame } from './climax.js'
 import { createStageAudio } from './audio.js'
 import { createSfx } from './sfx.js'
 import { createInput } from './input.js'
 import {
+  createVignetteOverlay,
   createZoneHud,
   createTimerUI,
   createControlsHint,
@@ -61,7 +65,7 @@ function main() {
   const sfx = createSfx(stageAudio.listener.context)
   let muted = false
 
-  // --- Collectibles & NPCs -------------------------------------------------
+  // --- Collectibles, NPCs & Living Crowd -----------------------------------
   const collectibles = createCollectibles(scene)
   const items = collectibles.items
   const npcSystem = createNPCs(scene, items.length)
@@ -70,10 +74,12 @@ function main() {
     const ok = loaded.filter((n) => n.modelLoaded).length
     console.log(`[npc] loaded ${ok}/${loaded.length} rigged NPC models`)
   })
+  const crowd = createCrowd(scene, qualityKey)
 
   // --- Controller & indoor wall-safe camera --------------------------------
   const controller = new PlayerController(player, input, camera, [
     (pos) => npcSystem.resolveCollision(pos),
+    (pos) => crowd.resolveCollision(pos),
   ])
   controller.walls = boundaries
   controller.onFootstep = (sprinting) => sfx.playFootstep(sprinting)
@@ -85,6 +91,7 @@ function main() {
   controller.orbitCamera = followCamera
 
   // --- UI ------------------------------------------------------------------
+  createVignetteOverlay()
   const zoneHud = createZoneHud()
   const timerUI = createTimerUI()
   const controlsHint = createControlsHint()
@@ -93,13 +100,19 @@ function main() {
   const interactionUI = createInteractionUI()
 
   // --- Game state ----------------------------------------------------------
-  // 'menu' | 'playing' | 'paused' | 'climax' | 'won' | 'over'
+  // 'menu' | 'playing' | 'paused' | 'riff' | 'climax' | 'won' | 'over'
   let gameState = 'menu'
   let timeRemaining = CONFIG.timer.totalSeconds
   let activeNpc = null
   let dialogueNpc = null
   let climaxTimer = 0
   let climaxFactor = 0
+  let crowdEnergy = 0
+  let beatKick = 0
+  let strumPulse = 0
+  let lastRiffResult = null
+  let hasGuitar = false
+  let equippedGuitar = null
   let mouseLook = null
 
   const restart = () => window.location.reload()
@@ -108,6 +121,7 @@ function main() {
   function applyQuality(q) {
     qualityKey = q
     world.applyQuality(q, renderer)
+    crowd.applyQuality(q)
     startScreen.setQualityActive(q)
     pauseMenu.setQualityActive(q)
   }
@@ -152,8 +166,15 @@ function main() {
   loadPlayerCharacter(scene, player, (frac, label) => {
     startScreen.setProgress(frac, label)
   })
-    .then(({ mixer, actions, clipsLoaded }) => {
+    .then(({ mixer, actions, clipsLoaded, chestBone }) => {
       playerAnimator = new PlayerAnimator(mixer, actions)
+      equippedGuitar = createEquippedGuitar(chestBone, buildGuitarMesh())
+      if (hasGuitar) {
+        equippedGuitar.setEquipped(true)
+        if (gameState === 'riff' || gameState === 'climax' || gameState === 'won') {
+          equippedGuitar.setMode('front')
+        }
+      }
       console.log(`[player] ready with ${clipsLoaded}/4 clips`)
     })
     .catch((err) => {
@@ -201,6 +222,47 @@ function main() {
     gameOverScreen.show()
   }
 
+  const riffMinigame = createRiffMinigame({
+    onHit: (lane, isPerfect) => {
+      sfx.playRiffNote(lane, isPerfect)
+      beatKick = 1.0
+      strumPulse = 1.0
+      climaxFactor = Math.min(1, climaxFactor + (isPerfect ? 0.16 : 0.08))
+      followCamera.triggerPunch(isPerfect ? 0.28 : 0.16)
+    },
+    onMiss: () => {
+      sfx.playRiffMiss()
+    },
+    onFinish: (result) => {
+      lastRiffResult = result
+      startClimax()
+    },
+  })
+
+  function startRiff() {
+    if (gameState === 'riff' || gameState === 'climax' || gameState === 'won') return
+    gameState = 'riff'
+    input.clearMovement()
+    controller.velocity.set(0, 0, 0)
+    interactionUI.hideDialogue()
+    interactionUI.setPrompt(false)
+    mouseLook?.release()
+
+    // Position player center-stage beside the vocal mic facing the crowd (-Z)
+    player.position.set(0.55, CONFIG.stage.height, 12.1)
+    player.rotation.y = Math.PI
+    if (equippedGuitar) {
+      equippedGuitar.setEquipped(true)
+      equippedGuitar.setMode('front')
+    }
+    hasGuitar = true
+    climaxFactor = 0.45
+    stageAudio.setClimaxVolume()
+    followCamera.setMode('riff', new THREE.Vector3(0.55, CONFIG.stage.height, 12.1))
+    inventoryUI.notify('HIT THE FINAL RIFF!', 2400)
+    riffMinigame.start()
+  }
+
   function startClimax() {
     if (gameState === 'climax' || gameState === 'won') return
     gameState = 'climax'
@@ -211,8 +273,9 @@ function main() {
     mouseLook?.release()
     stageAudio.setClimaxVolume()
     sfx.playWinRiff()
+    beatKick = 1.0
     followCamera.setMode('climax', player.position.clone())
-    inventoryUI.notify("SHOWTIME! Let's rock!", 3000)
+    inventoryUI.notify("SHOWTIME! Let's rock!", 2600)
   }
 
   window.addEventListener('resize', () => {
@@ -249,23 +312,35 @@ function main() {
       timeRemaining = Math.max(0, timeRemaining - dt)
       timerUI.render(timeRemaining)
       if (timeRemaining === 0) triggerGameOver()
-    } else if (gameState === 'climax') {
-      climaxTimer += dt
-      climaxFactor = Math.min(1, climaxTimer / 1.2)
+    } else if (gameState === 'riff') {
+      crowdEnergy = THREE.MathUtils.lerp(crowdEnergy, 0.72, 1 - Math.exp(-3 * dt))
       followCamera.update(dt)
       if (playerAnimator) {
         playerAnimator.update({ moving: false, sprinting: false, speed: 0, grounded: true, justJumped: false })
         playerAnimator.tick(dt)
       }
-      if (climaxTimer >= 2.8) {
+    } else if (gameState === 'climax') {
+      climaxTimer += dt
+      climaxFactor = Math.min(1, 0.55 + climaxTimer / 1.5)
+      crowdEnergy = THREE.MathUtils.lerp(crowdEnergy, 1.0, 1 - Math.exp(-3.5 * dt))
+      followCamera.update(dt)
+      if (playerAnimator) {
+        playerAnimator.update({ moving: false, sprinting: false, speed: 0, grounded: true, justJumped: false })
+        playerAnimator.tick(dt)
+      }
+      if (climaxTimer >= 2.4) {
         gameState = 'won'
-        winScreen.show(timeRemaining)
+        winScreen.show(timeRemaining, lastRiffResult)
       }
     } else if (gameState === 'menu') {
       followCamera.update(dt)
       if (playerAnimator) playerAnimator.tick(dt)
     }
 
+    beatKick = Math.max(0, beatKick - dt * 3.4)
+    strumPulse = Math.max(0, strumPulse - dt * 2.8)
+    equippedGuitar?.update(dt, strumPulse)
+    crowd.update(elapsed, dt, crowdEnergy, beatKick)
     npcSystem.update(elapsed, dt, player.position)
     collectibles.animate(elapsed, dt)
     world.update(elapsed, dt, climaxFactor)
@@ -277,13 +352,15 @@ function main() {
   function simulate(dt, interactNow) {
     npcSystem.updateColliders(gearCount())
     controller.update(dt)
+    const speed = Math.hypot(controller.velocity.x, controller.velocity.z)
+    const sprinting = input.state.sprint && speed > CONFIG.movement.walkSpeed * 0.5
+    followCamera.setMovementFeel(speed, sprinting, controller.onGround)
     followCamera.update(dt)
 
     if (playerAnimator) {
-      const speed = Math.hypot(controller.velocity.x, controller.velocity.z)
       playerAnimator.update({
         moving: speed > 0.15,
-        sprinting: input.state.sprint && speed > CONFIG.movement.walkSpeed * 0.5,
+        sprinting,
         speed,
         grounded: controller.onGround,
         justJumped: controller.justJumped,
@@ -310,6 +387,11 @@ function main() {
     if (picked.length > 0) {
       for (const item of picked) {
         item.collected = true
+        if (item.id === 'guitar') {
+          hasGuitar = true
+          equippedGuitar?.setEquipped(true)
+          equippedGuitar?.setMode('back')
+        }
         collectibles.disposeItem(item)
       }
       const newCount = gearCount()
@@ -361,7 +443,7 @@ function main() {
 
     // Win trigger: all gear collected AND physically standing on the stage deck
     if (gearCount() >= items.length && isOnStageDeck(player.position)) {
-      startClimax()
+      startRiff()
     }
   }
 
@@ -380,7 +462,9 @@ function main() {
     followCamera,
     collectibles,
     npcSystem,
+    crowd,
     stageAudio,
+    startRiff,
     get state() {
       return gameState
     },

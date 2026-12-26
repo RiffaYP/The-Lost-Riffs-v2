@@ -109,3 +109,17 @@ body.pointer-locked canvas {
     animation: none;
   }
 }
+
+/* Warm analog concert lens vignette + whisper-light film grain */
+.club-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(16, 10, 6, 0.42) 86%,
+    rgba(10, 6, 3, 0.68) 100%
+  );
+}

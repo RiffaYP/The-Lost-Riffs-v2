@@ -481,25 +481,50 @@ export function createPauseMenu({ initialQuality = 'high', onResume, onRestart, 
   }
 }
 
-/** Victory screen shown after the cinematic stage orbit. */
+/** Subtle analog warm-dark lens vignette overlay. */
+export function createVignetteOverlay() {
+  const el = document.createElement('div')
+  el.className = 'club-vignette'
+  document.body.appendChild(el)
+  return el
+}
+
+/** Victory screen shown after the Stage Mini-Riff & cinematic stage orbit. */
 export function createWinScreen({ onRestart }) {
   const el = document.createElement('div')
   el.className = `${OVERLAY_BASE} hidden`
   el.innerHTML = `
     <div class="relative z-10 flex flex-col items-center px-6">
       <p class="mb-2 font-mono text-xs font-bold uppercase tracking-[0.3em] text-[#e8a94c]">The Basement Crowd Goes Wild</p>
-      <h2 class="club-display mb-2 text-5xl font-black text-[#ffe0a8] sm:text-6xl">SHOWTIME!</h2>
-      <p data-time class="mb-8 font-mono text-sm text-[#cbbca6]">Time left: --:--</p>
+      <h2 class="club-display mb-3 text-5xl font-black text-[#ffe0a8] sm:text-6xl">SHOWTIME!</h2>
+      <div data-rating class="mb-4 rounded-full border border-[#e8a94c]/70 bg-[#3a2614]/90 px-5 py-1.5 font-mono text-sm font-black uppercase tracking-[0.2em] text-[#ffe0a8]">
+        ENCORE READY!
+      </div>
+      <div class="mb-7 flex flex-wrap justify-center gap-4 font-mono text-xs text-[#cbbca6]">
+        <span data-hits>Riff: 0 / 8</span>
+        <span>·</span>
+        <span data-combo>Max Combo: 0</span>
+        <span>·</span>
+        <span data-time>Time left: --:--</span>
+      </div>
       <button data-restart class="cursor-pointer rounded-full bg-[#e8a94c] px-10 py-3.5 text-sm font-black uppercase tracking-[0.2em] text-[#140e0a] hover:bg-[#ffd080]">Play Again</button>
     </div>
   `
   document.body.appendChild(el)
+  const ratingEl = el.querySelector('[data-rating]')
+  const hitsEl = el.querySelector('[data-hits]')
+  const comboEl = el.querySelector('[data-combo]')
   const timeEl = el.querySelector('[data-time]')
   el.querySelector('[data-restart]').addEventListener('click', onRestart)
 
   return {
-    show(remaining) {
-      timeEl.textContent = `Time remaining: ${formatTime(remaining)}`
+    show(remaining, riffResult = null) {
+      timeEl.textContent = `Time left: ${formatTime(remaining)}`
+      if (riffResult) {
+        ratingEl.textContent = riffResult.rating
+        hitsEl.textContent = `Riff: ${riffResult.hits} / ${riffResult.total}`
+        comboEl.textContent = `Max Combo: ${riffResult.maxCombo}`
+      }
       el.classList.remove('hidden')
     },
   }
