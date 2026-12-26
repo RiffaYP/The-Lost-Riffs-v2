@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Input: keyboard state tracker with one-shot action consumers
+// Input: keyboard + analog touch state tracker with one-shot consumers
 // ---------------------------------------------------------------------------
 export function createInput() {
   const state = {
@@ -8,6 +8,10 @@ export function createInput() {
     left: false,
     right: false,
     sprint: false,
+    // Touch analog joystick (-1..1; +Y = forward)
+    analogX: 0,
+    analogY: 0,
+    touchSprint: false,
     jumpPressed: false,
     interactPressed: false,
     pausePressed: false,
@@ -70,7 +74,10 @@ export function createInput() {
   }
 
   function onBlur() {
-    for (const key of Object.keys(state)) state[key] = false
+    for (const key of Object.keys(state)) {
+      if (typeof state[key] === 'number') state[key] = 0
+      else state[key] = false
+    }
   }
 
   window.addEventListener('keydown', onKeyDown)
@@ -90,12 +97,24 @@ export function createInput() {
     consumePause: () => consume('pausePressed'),
     consumeToggleHints: () => consume('toggleHintsPressed'),
     consumeToggleMute: () => consume('toggleMutePressed'),
+    triggerJump() {
+      state.jumpPressed = true
+    },
+    triggerInteract() {
+      state.interactPressed = true
+    },
+    triggerPause() {
+      state.pausePressed = true
+    },
     clearMovement() {
       state.forward = false
       state.backward = false
       state.left = false
       state.right = false
       state.sprint = false
+      state.analogX = 0
+      state.analogY = 0
+      state.touchSprint = false
       state.cameraLeft = false
       state.cameraRight = false
     },

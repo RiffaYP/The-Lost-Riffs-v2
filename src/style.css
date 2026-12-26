@@ -20,12 +20,14 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  touch-action: none;
   background-color: var(--club-bg);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 canvas {
   display: block;
+  touch-action: none;
 }
 
 body.pointer-locked canvas {

@@ -100,8 +100,13 @@ export class PlayerController {
     this._right.crossVectors(this._forward, this._up).normalize()
 
     this._moveDir.set(0, 0, 0)
-    const forwardInput = Number(keys.forward) - Number(keys.backward)
-    const rightInput = Number(keys.right) - Number(keys.left)
+    let forwardInput = Number(keys.forward) - Number(keys.backward) + (keys.analogY || 0)
+    let rightInput = Number(keys.right) - Number(keys.left) + (keys.analogX || 0)
+    const inputLen = Math.hypot(forwardInput, rightInput)
+    if (inputLen > 1) {
+      forwardInput /= inputLen
+      rightInput /= inputLen
+    }
     this._moveDir
       .addScaledVector(this._forward, forwardInput)
       .addScaledVector(this._right, rightInput)
@@ -109,7 +114,9 @@ export class PlayerController {
     const isMoving = this._moveDir.lengthSq() > 0.0001
     if (isMoving) this._moveDir.normalize()
 
-    const targetSpeed = keys.sprint ? moveCfg.sprintSpeed : moveCfg.walkSpeed
+    const isSprinting = Boolean(keys.sprint || keys.touchSprint)
+    const speedMag = isMoving ? Math.min(1, inputLen) : 0
+    const targetSpeed = (isSprinting ? moveCfg.sprintSpeed : moveCfg.walkSpeed) * speedMag
     this._targetVelocity.copy(this._moveDir).multiplyScalar(targetSpeed)
 
     const rate = isMoving ? moveCfg.acceleration : moveCfg.deceleration
