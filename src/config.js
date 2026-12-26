@@ -93,7 +93,7 @@ export const CONFIG = {
 
   collectibles: {
     pickupRadius: 1.85,
-    pickupHeightTolerance: 1.6,
+    pickupHeightTolerance: 0.85,
     bobAmplitude: 0.09,
     bobSpeed: 2.3,
     spinSpeed: 1.05,

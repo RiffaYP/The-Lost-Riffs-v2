@@ -152,7 +152,7 @@ export function createNPCs(scene, totalGear) {
     minX: -3.0,
     maxX: 3.0,
     minY: 0,
-    maxY: 1.5,
+    maxY: 4.0,
     minZ: 7.25,
     maxZ: 7.95,
     walkable: false,

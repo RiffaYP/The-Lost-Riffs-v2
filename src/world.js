@@ -679,7 +679,7 @@ export function createWorld(scene, qualityKey = 'high') {
       minX: x1,
       maxX: x2,
       minY: 0,
-      maxY: 1.15,
+      maxY: 3.2,
       minZ: z - 0.16,
       maxZ: z + 0.16,
       walkable: false,

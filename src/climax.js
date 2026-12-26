@@ -40,7 +40,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
       <div class="grid h-full grid-cols-4">
         ${LANES.map(
           (l, i) => `
-          <button data-lane="${i}" class="relative h-full cursor-pointer border-r border-[#2e2218] last:border-r-0 transition-colors hover:bg-[#e8a94c]/8">
+          <button data-lane="${i}" class="relative h-full cursor-pointer touch-none border-r border-[#2e2218] last:border-r-0 transition-colors hover:bg-[#e8a94c]/8">
             <span class="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 rounded border border-[#6e563b] bg-[#241a13] px-2 py-px font-mono text-[10px] font-bold text-[#f4ead8]">${l.label}</span>
           </button>`,
         ).join('')}
@@ -183,8 +183,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
       if (feedbackTimer <= 0) setFeedback('HIT A / S / D / F (or Space)', '#b8a790')
     }
 
-    const trackH = 112
-    const hitLineY = trackH - 18
+    const hitLineY = 84
 
     for (const n of notes) {
       if (n.resolved) continue
