@@ -117,6 +117,8 @@ export const CONFIG = {
       shadowMapSize: 512,
       dustCount: 90,
       volumetrics: false,
+      bloom: false,
+      bloomStrength: 0,
     },
     medium: {
       label: 'Medium',
@@ -125,6 +127,8 @@ export const CONFIG = {
       shadowMapSize: 1024,
       dustCount: 220,
       volumetrics: true,
+      bloom: true,
+      bloomStrength: 0.28,
     },
     high: {
       label: 'High',
@@ -133,6 +137,8 @@ export const CONFIG = {
       shadowMapSize: 2048,
       dustCount: 420,
       volumetrics: true,
+      bloom: true,
+      bloomStrength: 0.34,
     },
   },
 
