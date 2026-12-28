@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CONFIG, getZoneAt, isOnStageDeck } from './config.js'
 import { createRenderer, createWorld } from './world.js'
+import { createPostFX } from './postfx.js'
 import { createBoundaries } from './boundaries.js'
 import {
   createPlayerRoot,
@@ -10,6 +11,7 @@ import {
   loadPlayerCharacter,
   PlayerAnimator,
   createEquippedGuitar,
+  createStagePerformance,
 } from './player.js'
 import { createCollectibles, checkPickups, buildGuitarMesh } from './collectibles.js'
 import { createNPCs } from './npc.js'
@@ -19,6 +21,7 @@ import { createInput } from './input.js'
 import { createTouchControls, detectTouchDevice } from './touch.js'
 import {
   createVignetteOverlay,
+  createIntroOverlay,
   createZoneHud,
   createTimerUI,
   createControlsHint,
@@ -52,6 +55,7 @@ function main() {
   )
   const renderer = createRenderer(container, qualityKey)
   const world = createWorld(scene, qualityKey)
+  const postfx = createPostFX(renderer, scene, camera, qualityKey)
   const boundaries = createBoundaries({
     wallBoxes: world.wallBoxes,
     solidBoxes: world.solidBoxes,
@@ -94,7 +98,7 @@ function main() {
   const interactionUI = createInteractionUI()
 
   // --- Game state ----------------------------------------------------------
-  // 'menu' | 'playing' | 'paused' | 'riff' | 'climax' | 'won' | 'over'
+  // 'menu' | 'intro' | 'playing' | 'paused' | 'riff' | 'climax' | 'won' | 'over'
   let gameState = 'menu'
   let timeRemaining = CONFIG.timer.totalSeconds
   let activeNpc = null
@@ -107,6 +111,7 @@ function main() {
   let lastRiffResult = null
   let hasGuitar = false
   let equippedGuitar = null
+  let stagePerformance = null
   let mouseLook = null
 
   const restart = () => window.location.reload()
@@ -137,6 +142,7 @@ function main() {
   function applyQuality(q) {
     qualityKey = q
     world.applyQuality(q, renderer)
+    postfx.applyQuality(q)
     crowd.applyQuality(q)
     startScreen.setQualityActive(q)
     pauseMenu.setQualityActive(q)
@@ -154,16 +160,43 @@ function main() {
   controlsHint.onToggleClick(() => controlsHint.toggle())
   controlsHint.onPauseClick(() => pause())
 
+  // --- Intro fly-through overlay & skip listener ---------------------------
+  function onIntroKey(e) {
+    if (gameState !== 'intro') return
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault()
+      followCamera.skipIntro()
+    }
+  }
+
+  function finishIntro() {
+    if (gameState !== 'intro') return
+    window.removeEventListener('keydown', onIntroKey)
+    introOverlay.hide()
+    gameState = 'playing'
+    input.clearMovement()
+    input.consumeJump()
+    timerUI.render(timeRemaining)
+    syncHudVisibility()
+    timer.update(performance.now())
+    timer.getDelta()
+  }
+
+  const introOverlay = createIntroOverlay({
+    onSkip: () => followCamera.skipIntro(),
+  })
+
   // --- Start / Pause / Win / Game Over screens -----------------------------
   const startScreen = createStartScreen({
     initialQuality: qualityKey,
     onQualityChange: applyQuality,
     onStart: () => {
-      gameState = 'playing'
+      gameState = 'intro'
       startScreen.hide()
-      followCamera.setMode('follow')
-      timerUI.render(timeRemaining)
       syncHudVisibility()
+      introOverlay.show()
+      window.addEventListener('keydown', onIntroKey)
+      followCamera.startIntro(finishIntro)
     },
   })
 
@@ -184,9 +217,10 @@ function main() {
   loadPlayerCharacter(scene, player, (frac, label) => {
     startScreen.setProgress(frac, label)
   })
-    .then(({ mixer, actions, clipsLoaded, chestBone }) => {
+    .then(({ mixer, actions, clipsLoaded, chestBone, bones }) => {
       playerAnimator = new PlayerAnimator(mixer, actions)
       equippedGuitar = createEquippedGuitar(chestBone, buildGuitarMesh())
+      stagePerformance = createStagePerformance(bones)
       if (hasGuitar) {
         equippedGuitar.setEquipped(true)
         if (gameState === 'riff' || gameState === 'climax' || gameState === 'won') {
@@ -287,6 +321,7 @@ function main() {
     interactionUI.setPrompt(false)
     mouseLook?.release()
     beatKick = 1.0
+    world.triggerFlyers()
     followCamera.setMode('climax', player.position.clone())
     syncHudVisibility()
     inventoryUI.notify("SHOWTIME! Let's rock!", 2600)
@@ -295,6 +330,7 @@ function main() {
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight
     camera.updateProjectionMatrix()
+    postfx.resize(window.innerWidth, window.innerHeight)
   })
 
   // --- Animation loop ------------------------------------------------------
@@ -331,6 +367,9 @@ function main() {
       timeRemaining = Math.max(0, timeRemaining - dt)
       timerUI.render(timeRemaining)
       if (timeRemaining === 0) triggerGameOver()
+    } else if (gameState === 'intro') {
+      followCamera.update(dt)
+      if (playerAnimator) playerAnimator.tick(dt)
     } else if (gameState === 'riff') {
       crowdEnergy = THREE.MathUtils.lerp(crowdEnergy, 0.72, 1 - Math.exp(-3 * dt))
       followCamera.update(dt)
@@ -338,6 +377,7 @@ function main() {
         playerAnimator.update({ moving: false, sprinting: false, speed: 0, grounded: true, justJumped: false })
         playerAnimator.tick(dt)
       }
+      stagePerformance?.update(elapsed, dt, true, strumPulse)
     } else if (gameState === 'climax') {
       climaxTimer += dt
       climaxFactor = Math.min(1, 0.55 + climaxTimer / 1.5)
@@ -347,6 +387,7 @@ function main() {
         playerAnimator.update({ moving: false, sprinting: false, speed: 0, grounded: true, justJumped: false })
         playerAnimator.tick(dt)
       }
+      stagePerformance?.update(elapsed, dt, true, strumPulse)
       if (climaxTimer >= 2.4) {
         gameState = 'won'
         syncHudVisibility()
@@ -360,6 +401,9 @@ function main() {
     if (gameState !== 'paused') {
       beatKick = Math.max(0, beatKick - dt * 3.4)
       strumPulse = Math.max(0, strumPulse - dt * 2.8)
+      if (gameState !== 'riff' && gameState !== 'climax') {
+        stagePerformance?.update(elapsed, dt, false, 0)
+      }
       equippedGuitar?.update(dt, strumPulse)
       crowd.update(elapsed, dt, crowdEnergy, beatKick)
       npcSystem.update(elapsed, dt, player.position)
@@ -368,7 +412,7 @@ function main() {
       minimap.render(elapsed, player.position, player.rotation.y, items, npcSystem.npcs)
     }
 
-    renderer.render(scene, camera)
+    postfx.render(climaxFactor)
   }
 
   function simulate(dt, interactNow) {
@@ -479,6 +523,7 @@ function main() {
     scene,
     camera,
     renderer,
+    postfx,
     world,
     boundaries,
     player,
