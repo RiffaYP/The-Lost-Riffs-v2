@@ -1106,6 +1106,51 @@ export function createWorld(scene, qualityKey = 'high') {
   const dustPoints = new THREE.Points(dustGeo, dustMat)
   scene.add(dustPoints)
 
+  // Celebratory tumbling vintage gig flyers (aged cream, ochre, crimson — zero neon)
+  const FLYER_COUNT = 90
+  const flyerGeo = new THREE.PlaneGeometry(0.24, 0.34)
+  const flyerMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  const flyerMesh = new THREE.InstancedMesh(flyerGeo, flyerMat, FLYER_COUNT)
+  flyerMesh.visible = false
+  flyerMesh.frustumCulled = false
+
+  const flyerColors = [
+    new THREE.Color(0xefe0c2),
+    new THREE.Color(0xd89b48),
+    new THREE.Color(0xb33d2e),
+  ]
+  const flyerData = []
+  const flyerDummy = new THREE.Object3D()
+  for (let i = 0; i < FLYER_COUNT; i++) {
+    flyerMesh.setColorAt(i, flyerColors[i % flyerColors.length])
+    flyerData.push({
+      x: 0,
+      y: -10,
+      z: 0,
+      vy: 0.7 + Math.random() * 0.9,
+      rx: Math.random() * Math.PI * 2,
+      ry: Math.random() * Math.PI * 2,
+      rz: Math.random() * Math.PI * 2,
+      vrx: (Math.random() - 0.5) * 3.8,
+      vry: (Math.random() - 0.5) * 3.2,
+      swayPhase: Math.random() * Math.PI * 2,
+    })
+  }
+  if (flyerMesh.instanceColor) flyerMesh.instanceColor.needsUpdate = true
+  scene.add(flyerMesh)
+
+  let flyersActive = false
+  function resetFlyer(f, startHigh = true) {
+    f.x = (Math.random() - 0.5) * 14
+    f.y = startHigh ? 4.8 + Math.random() * 2.1 : 6.4 + Math.random() * 0.8
+    f.z = 7.5 + Math.random() * 8.0
+  }
+  function triggerFlyers() {
+    flyersActive = true
+    flyerMesh.visible = true
+    for (const f of flyerData) resetFlyer(f, true)
+  }
+
   // Public helper to apply graphics quality live
   function applyQuality(key, renderer) {
     const p = CONFIG.qualityPresets[key] ?? CONFIG.qualityPresets.high
@@ -1163,6 +1208,27 @@ export function createWorld(scene, qualityKey = 'high') {
       s.spot.target.position.x = s.baseTargetX + Math.sin(elapsed * sweepSpeed + s.phase) * sweepAmp
       s.spot.intensity = s.baseIntensity * (1 + climaxFactor * (0.65 + 0.35 * Math.sin(elapsed * 7 + s.phase)))
     })
+
+    // Tumbling vintage gig flyers during climax celebration
+    if (flyersActive) {
+      for (let i = 0; i < FLYER_COUNT; i++) {
+        const f = flyerData[i]
+        f.y -= f.vy * dt
+        f.x += Math.sin(elapsed * 1.9 + f.swayPhase) * 0.55 * dt
+        f.z += Math.cos(elapsed * 1.3 + f.swayPhase) * 0.35 * dt
+        f.rx += f.vrx * dt
+        f.ry += f.vry * dt
+        if (f.y < 0.15) {
+          if (climaxFactor > 0.5) resetFlyer(f, false)
+          else f.y = 0.15
+        }
+        flyerDummy.position.set(f.x, f.y, f.z)
+        flyerDummy.rotation.set(f.rx, f.ry, f.rz)
+        flyerDummy.updateMatrix()
+        flyerMesh.setMatrixAt(i, flyerDummy.matrix)
+      }
+      flyerMesh.instanceMatrix.needsUpdate = true
+    }
   }
 
   return {
@@ -1171,6 +1237,7 @@ export function createWorld(scene, qualityKey = 'high') {
     ramps,
     applyQuality,
     setGateOpen,
+    triggerFlyers,
     update,
   }
 }

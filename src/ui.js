@@ -518,6 +518,46 @@ export function createVignetteOverlay() {
   return el
 }
 
+/** Cinematic letterbox bars & caption overlay for the intro camera fly-through. */
+export function createIntroOverlay({ onSkip }) {
+  const el = document.createElement('div')
+  el.className = 'fixed inset-0 z-40 hidden flex-col justify-between transition-opacity duration-300'
+  el.innerHTML = `
+    <div class="h-12 sm:h-16 w-full bg-[#0b0705] shadow-[0_8px_24px_rgba(0,0,0,0.65)]"></div>
+    <div class="flex flex-col items-center justify-center gap-2.5 bg-[#0b0705] px-4 py-3 sm:py-4 shadow-[0_-8px_24px_rgba(0,0,0,0.65)]">
+      <p class="club-display text-center text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#f0dec0]">
+        15 Minutes to Showtime — Recover Your 4 Pieces of Gear
+      </p>
+      <button data-skip class="cursor-pointer rounded-full border border-[#6e563b] bg-[#1a130e] px-4 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#e8a94c] hover:border-[#ffd080] hover:text-[#ffe0a8]">
+        Skip (Space / Click)
+      </button>
+    </div>
+  `
+  document.body.appendChild(el)
+
+  const skipBtn = el.querySelector('[data-skip]')
+  const triggerSkip = (e) => {
+    e?.stopPropagation?.()
+    onSkip?.()
+  }
+  el.addEventListener('click', triggerSkip)
+  skipBtn.addEventListener('click', triggerSkip)
+
+  return {
+    show() {
+      el.classList.remove('hidden', 'opacity-0', 'pointer-events-none')
+      el.classList.add('flex')
+    },
+    hide() {
+      el.classList.add('opacity-0', 'pointer-events-none')
+      setTimeout(() => {
+        el.classList.add('hidden')
+        el.classList.remove('flex')
+      }, 280)
+    },
+  }
+}
+
 /** Victory screen shown after the Stage Mini-Riff & cinematic stage orbit. */
 export function createWinScreen({ onRestart }) {
   const el = document.createElement('div')

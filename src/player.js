@@ -224,9 +224,17 @@ export class ThirdPersonCamera {
     this._currentLookAt = new THREE.Vector3()
     this._offset = new THREE.Vector3()
 
-    this.mode = 'follow' // 'menu' | 'follow' | 'riff' | 'climax'
+    this.mode = 'follow' // 'menu' | 'intro' | 'follow' | 'riff' | 'climax'
     this._modeTime = 0
     this._climaxCenter = new THREE.Vector3(0, 0.45, 13.5)
+
+    // Intro fly-through curve state
+    this._introDuration = 3.4
+    this._introOnDone = null
+    this._introPosCurve = null
+    this._introLookCurve = null
+    this._introTmpPos = new THREE.Vector3()
+    this._introTmpLook = new THREE.Vector3()
 
     // Movement feel (bob + sprint FOV) & hit punch
     this._moveSpeed = 0
@@ -266,6 +274,51 @@ export class ThirdPersonCamera {
 
   addYaw(deltaYaw) {
     this.yaw += deltaYaw
+  }
+
+  startIntro(onDone = null) {
+    const cfg = CONFIG.camera
+    this._introOnDone = onDone
+    this.mode = 'intro'
+    this._modeTime = 0
+
+    // Compute exact final follow-camera position around spawn so handoff has zero snap
+    const endOrigin = new THREE.Vector3(
+      this.target.position.x,
+      this.target.position.y + cfg.lookAtHeight,
+      this.target.position.z,
+    )
+    const endOffset = new THREE.Vector3()
+    this._computeOffset(endOffset, this.yaw, this.pitch)
+    const rawEnd = endOrigin.clone().add(endOffset)
+    const safeEnd = this.boundaries
+      ? this.boundaries.clampCameraPosition(endOrigin, rawEnd)
+      : rawEnd
+
+    this._introPosCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 3.0, 9.5),    // Main Stage hero shot
+      new THREE.Vector3(3.5, 2.8, 3.0),  // Main Hall toward BACKSTAGE sign
+      new THREE.Vector3(11.5, 2.45, -1.5), // Through wide open doorway
+      new THREE.Vector3(15.6, 2.5, -3.2),  // Sweep beside player
+      safeEnd,                             // Exact gameplay camera spot
+    ])
+
+    this._introLookCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 2.1, 16.5),
+      new THREE.Vector3(10.5, 2.6, -1.5),
+      new THREE.Vector3(15.2, 1.55, -1.2),
+      new THREE.Vector3(16.0, 1.45, -1.0),
+      endOrigin,
+    ])
+  }
+
+  skipIntro() {
+    if (this.mode !== 'intro') return
+    const cb = this._introOnDone
+    this._introOnDone = null
+    this.mode = 'follow'
+    this.snap()
+    cb?.()
   }
 
   setMode(mode, center = null) {
@@ -323,6 +376,21 @@ export class ThirdPersonCamera {
       this._currentFov = THREE.MathUtils.lerp(this._currentFov, targetFov, 1 - Math.exp(-8 * dt))
       this.camera.fov = this._currentFov
       this.camera.updateProjectionMatrix()
+    }
+
+    if (this.mode === 'intro' && this._introPosCurve && this._introLookCurve) {
+      const rawT = Math.min(1, this._modeTime / this._introDuration)
+      // Smooth ease-in-out
+      const t = rawT * rawT * (3 - 2 * rawT)
+      this._introPosCurve.getPoint(t, this._introTmpPos)
+      this._introLookCurve.getPoint(t, this._introTmpLook)
+      this.camera.position.copy(this._introTmpPos)
+      this._currentLookAt.copy(this._introTmpLook)
+      this.camera.lookAt(this._currentLookAt)
+      if (rawT >= 1) {
+        this.skipIntro()
+      }
+      return
     }
 
     if (this.mode === 'menu') {
@@ -1235,8 +1303,66 @@ export function loadPlayerCharacter(scene, playerRoot, onProgress = null) {
       actions,
       clipsLoaded: Object.keys(actions).length,
       chestBone: targetBones.get('Chest') ?? null,
+      bones: targetBones,
     }
   })
+}
+
+/**
+ * Additive rock-out performance layer applied AFTER playerAnimator.tick(dt)
+ * while the player is performing on stage ('riff' / 'climax').
+ * Drives rhythmic 118 BPM sway/headbang, fretting hand pose, and strumming arm.
+ */
+export function createStagePerformance(bones) {
+  if (!bones) return { update() {} }
+
+  const spine = bones.get('Spine') ?? null
+  const chest = bones.get('Chest') ?? null
+  const head = bones.get('Head') ?? null
+  const lArm = bones.get('LeftArm') ?? null
+  const lFore = bones.get('LeftForeArm') ?? null
+  const rArm = bones.get('RightArm') ?? null
+  const rFore = bones.get('RightForeArm') ?? null
+
+  const euler = new THREE.Euler()
+  const qDelta = new THREE.Quaternion()
+  const qId = new THREE.Quaternion()
+  let weight = 0
+
+  function addRot(bone, rx, ry, rz, w) {
+    if (!bone || w <= 0.001) return
+    euler.set(rx, ry, rz)
+    qDelta.setFromEuler(euler)
+    if (w < 0.999) qDelta.slerp(qId, 1 - w)
+    bone.quaternion.multiply(qDelta)
+  }
+
+  return {
+    update(elapsed, dt, active, strumPulse = 0) {
+      const targetW = active ? 1 : 0
+      weight = THREE.MathUtils.lerp(weight, targetW, 1 - Math.exp(-5.5 * dt))
+      if (weight <= 0.002) return
+
+      const beat = elapsed * Math.PI * 2 * (118 / 60)
+      const groove = Math.sin(beat * 0.5)
+      const kick = Math.sin(beat)
+      const strumWave = Math.sin(beat * 2) * 0.14
+      const hitSwing = strumPulse * 0.42
+
+      // Body groove & energetic headbang
+      addRot(spine, 0.06 + Math.abs(groove) * 0.05, groove * 0.12, groove * 0.05, weight)
+      addRot(chest, 0.05 + strumPulse * 0.08, -groove * 0.08, groove * 0.04, weight)
+      addRot(head, 0.12 + Math.abs(kick) * 0.18 + strumPulse * 0.22, groove * 0.1, 0, weight)
+
+      // Left arm raised inward to fret the front-mounted guitar neck
+      addRot(lArm, -0.78, 0.36, -0.18, weight)
+      addRot(lFore, -0.72, 0.18, 0.28, weight)
+
+      // Right arm positioned across guitar body with continuous + reactive strumming
+      addRot(rArm, -0.68 - strumPulse * 0.12, -0.28, 0.24, weight)
+      addRot(rFore, -0.65 + strumWave + hitSwing, -0.12, -0.35 - strumWave * 0.8 - hitSwing * 0.6, weight)
+    },
+  }
 }
 
 /**
