@@ -10,17 +10,46 @@ const models = join(here, '..', 'public', 'models')
 
 globalThis.window = globalThis
 globalThis.self = globalThis
+
+let blobCount = 0
+const createdBlobs = []
+globalThis.URL = {
+  ...globalThis.URL,
+  createObjectURL: (blob) => {
+    blobCount++
+    createdBlobs.push(blob)
+    return `blob:mock-${blobCount}`
+  },
+  revokeObjectURL: () => {},
+}
+
 class FakeImage {
   constructor() {
     this.style = {}
   }
-  addEventListener() {}
+  addEventListener(evt, cb) {
+    if (evt === 'load') setTimeout(() => cb?.(), 0)
+  }
   removeEventListener() {}
+  set src(v) {
+    this._src = v
+  }
+  get src() {
+    return this._src
+  }
 }
 globalThis.Image = FakeImage
 globalThis.document = {
   createElementNS: () => new FakeImage(),
   createElement: () => new FakeImage(),
+}
+
+const origWarn = console.warn
+const warnings = []
+console.warn = (...args) => {
+  const msg = args.join(' ')
+  warnings.push(msg)
+  if (!msg.includes('ShininessExponent')) origWarn(...args)
 }
 
 const THREE = await import('three')
@@ -59,7 +88,15 @@ assert(
   `player root should spawn facing -Z (PI), got ${testRoot.rotation.y}`,
 )
 
+const beforeBlobs = blobCount
+const beforeWarns = warnings.length
 const playerModel = parseFbx('male_character_rigged.fbx')
+const newBlobs = createdBlobs.slice(beforeBlobs)
+const webpBlobs = newBlobs.filter((b) => b.type === 'image/webp').length
+const undefWarns = warnings.slice(beforeWarns).filter((w) => w.includes('Undefined filename'))
+assert(undefWarns.length === 0, `player Undefined filename warning(s): ${undefWarns.join('; ')}`)
+assert(webpBlobs >= 3, `expected >= 3 embedded image/webp textures on player, got ${webpBlobs}`)
+console.log(`[player] blobs=${newBlobs.length} (webp=${webpBlobs}) undefWarns=${undefWarns.length}`)
 playerModel.scale.setScalar(0.01)
 playerModel.updateMatrixWorld(true)
 const playerBones = collectBoneMap(playerModel)

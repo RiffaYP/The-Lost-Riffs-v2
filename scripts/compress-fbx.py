@@ -197,11 +197,17 @@ def compress_tree(nodes: list):
     return stats
 
 
-def compress_file(src_path: str, dst_path: str):
-    print(f"=== {os.path.basename(src_path)} -> {os.path.basename(dst_path)} ===")
+def compress_file(src_path: str, dst_path: str, quality: int = WEBP_QUALITY):
+    print(f"=== {os.path.basename(src_path)} -> {os.path.basename(dst_path)} (q={quality}) ===")
     data = open(src_path, "rb").read()
     header, wide, top_nodes, footer = parse_fbx_nodes(data)
-    stats = compress_tree(top_nodes)
+    global WEBP_QUALITY
+    prev_q = WEBP_QUALITY
+    WEBP_QUALITY = quality
+    try:
+        stats = compress_tree(top_nodes)
+    finally:
+        WEBP_QUALITY = prev_q
     out = serialize_fbx(header, wide, top_nodes, footer)
     os.makedirs(os.path.dirname(dst_path), exist_ok=True)
     with open(dst_path, "wb") as f:
@@ -215,13 +221,20 @@ def compress_file(src_path: str, dst_path: str):
 if __name__ == "__main__":
     pairs = [
         (
+            r"D:\the-lost-riffs\public\models\male_character_rigged.fbx",
+            r"D:\the-lost-riffs-v2\public\models\male_character_rigged.fbx",
+            84,
+        ),
+        (
             r"D:\the-lost-riffs\public\models\Jason.fbx",
             r"D:\the-lost-riffs-v2\public\models\jason.fbx",
+            82,
         ),
         (
             r"D:\the-lost-riffs\public\models\female_character.fbx",
             r"D:\the-lost-riffs-v2\public\models\emma.fbx",
+            82,
         ),
     ]
-    for s, d in pairs:
-        compress_file(s, d)
+    for s, d, q in pairs:
+        compress_file(s, d, q)
