@@ -19,6 +19,7 @@ import { createCrowd } from './crowd.js'
 import { createRiffMinigame } from './climax.js'
 import { createInput } from './input.js'
 import { createTouchControls, detectTouchDevice } from './touch.js'
+import { loadRecords, saveRun, buildShareText } from './records.js'
 import {
   createVignetteOverlay,
   createIntroOverlay,
@@ -109,6 +110,8 @@ function main() {
   let beatKick = 0
   let strumPulse = 0
   let lastRiffResult = null
+  let lastElapsedSeconds = 0
+  let savedRecords = loadRecords()
   let hasGuitar = false
   let equippedGuitar = null
   let stagePerformance = null
@@ -189,6 +192,7 @@ function main() {
   // --- Start / Pause / Win / Game Over screens -----------------------------
   const startScreen = createStartScreen({
     initialQuality: qualityKey,
+    records: savedRecords,
     onQualityChange: applyQuality,
     onStart: () => {
       gameState = 'intro'
@@ -209,7 +213,37 @@ function main() {
     onTouchToggle: toggleTouchControls,
   })
 
-  const winScreen = createWinScreen({ onRestart: restart })
+  async function copyResultToClipboard() {
+    const text = buildShareText({
+      elapsedSeconds: lastElapsedSeconds,
+      remainingSeconds: timeRemaining,
+      riffResult: lastRiffResult,
+    })
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+        return true
+      }
+    } catch {
+      // fall through to textarea fallback
+    }
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.focus()
+      ta.select()
+      const ok = document.execCommand('copy')
+      ta.remove()
+      return ok
+    } catch {
+      return false
+    }
+  }
+
+  const winScreen = createWinScreen({ onRestart: restart, onCopyResult: copyResultToClipboard })
   const gameOverScreen = createGameOverScreen({ onRestart: restart })
 
   // --- Load rigged player character & retarget Mixamo clips ----------------
@@ -390,8 +424,16 @@ function main() {
       stagePerformance?.update(elapsed, dt, true, strumPulse)
       if (climaxTimer >= 2.4) {
         gameState = 'won'
+        lastElapsedSeconds = Math.max(1, Math.round(CONFIG.timer.totalSeconds - timeRemaining))
+        const saved = saveRun({ elapsedSeconds: lastElapsedSeconds, riffResult: lastRiffResult })
+        savedRecords = saved.records
         syncHudVisibility()
-        winScreen.show(timeRemaining, lastRiffResult)
+        winScreen.show({
+          remaining: timeRemaining,
+          elapsedSeconds: lastElapsedSeconds,
+          riffResult: lastRiffResult,
+          ...saved,
+        })
       }
     } else if (gameState === 'menu') {
       followCamera.update(dt)

@@ -15,11 +15,15 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
   - **Storage Dock** — concrete floor, roll-up loading door, and climbable flight-cases/crates hiding the elevated Distortion Pedal.
   - **Main Stage** — wooden stage deck & front steps, heavy crimson curtains, *"THE BASEMENT"* backdrop banner, Marshall-style amp stacks, drum kit & riser, wedge monitors, XLR cables, par-can spotlights, and removable velvet rope.
 - **Procedural Canvas Textures:** Weathered brick + bump map, scuffed wood planks + bump map, stained concrete, Persian rug, 4 vintage gig posters, amp grilles, flight-case stencils, chalkboard menu, directional venue signs, glowing smartphone setlist screen, and soft bokeh dust/bulb halo sprites (`src/textures.js`).
-- **Player Character & Rig Retargeting:** Reuses the rigged 3D character (`public/models/male_character_rigged.fbx`) with verified world-space Mixamo animation retargeting (`Idle`, `Walk`, `Run`, `Jump`) and automatic skin-weight sanitization (`src/player.js`).
+- **Player Character & Rig Retargeting:** Reuses the rigged 3D character (`public/models/male_character_rigged.fbx`, compressed to ~3 MB with embedded WebP textures) with verified world-space Mixamo animation retargeting (`Idle`, `Walk`, `Run`, `Jump`) and automatic skin-weight sanitization (`src/player.js`).
 - **Equipped Back-Slung Guitar:** Picking up the **Guitar** collectible immediately mounts it diagonally across the player's back with a leather strap, then transitions smoothly to the front during the stage riff and climax.
-- **Compressed Real-Rigged NPCs:** **Emma** and **Jason** use compressed Mixamo-rigged FBX models with embedded 1024px WebP textures (`scripts/compress-fbx.py`), shrinking them from ~99 MB combined down to **~6.6 MB total** (`emma.fbx` 3.31 MB, `jason.fbx` 3.35 MB) while preserving full skeletons, `Idle`/`Walk` animations, and damped head-look tracking.
+- **Compressed Real-Rigged NPCs:** **Emma** and **Jason** use compressed Mixamo-rigged FBX models with embedded 1024px WebP textures (`scripts/compress-fbx.py`), shrinking them from ~99 MB combined down to **~6.6 MB total** (`emma.fbx` 3.31 MB, `jason.fbx` 3.35 MB) — total model assets across player, NPCs, and clips are now **~11 MB**.
 - **Living Crowd & Stage Bandmates:** Animated **Drummer** and **Bassist** grooving on stage at ~118 BPM, **6 barricade fans** who bounce and raise their arms as energy climbs, plus **bar** and **main hall** patrons (`src/crowd.js`).
-- **Interactive Stage Mini-Riff:** Stepping onto the Main Stage with all 4 gear items launches an 8-note fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with spotlight flares, guitar strum recoil, camera punch, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
+- **Interactive Stage Mini-Riff:** Stepping onto the Main Stage with all 4 gear items launches an 8-note fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with spotlight flares, guitar strum recoil, camera punch, tumbling gig flyers, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
+- **Share-Ready Polish:**
+  - **Warm subtle tungsten bloom** (`src/postfx.js`), **3.4s intro camera fly-through** with letterbox overlay, and **stage rock-out animation**.
+  - **Personal Best records** (`localStorage` best clear time & riff rating) + **Copy Result** share button on the victory screen (`src/records.js`).
+  - **Open Graph / Twitter preview card** (`public/og-preview.png`) for rich link previews on Threads, WhatsApp, and X.
 - **Camera & Visual Polish:**
   - Wall-safe indoor third-person camera with ray/AABB wall pullback, subtle walk/sprint bob, dynamic sprint FOV (`58° → 62.5°`), and warm analog vignette.
   - Floorplan minimap, pickup toast stack, zone banner, live objective line, pause menu, and runtime `Low / Medium / High` graphics presets.
@@ -67,6 +71,7 @@ the-lost-riffs-v2/
 ├── vite.config.js              # Vite + Tailwind v4 config (base: './')
 ├── public/
 │   ├── favicon.svg
+│   ├── og-preview.png          # 1200x630 social share preview card
 │   └── models/
 │       ├── male_character_rigged.fbx
 │       ├── Idle.fbx / Walking_male.fbx / Run.fbx / Jumping.fbx

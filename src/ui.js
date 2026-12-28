@@ -369,9 +369,13 @@ export function createInteractionUI() {
 }
 
 /** Full-screen Start screen with character loader & graphics quality picker. */
-export function createStartScreen({ initialQuality = 'high', onQualityChange, onStart }) {
+export function createStartScreen({ initialQuality = 'high', records = null, onQualityChange, onStart }) {
   const el = document.createElement('div')
   el.className = OVERLAY_BASE
+  const hasRecord = records && typeof records.bestElapsedSec === 'number'
+  const recordLine = hasRecord
+    ? `Personal Best · ${formatTime(records.bestElapsedSec)} · ${records.bestRating ?? 'CLEARED'}`
+    : ''
   el.innerHTML = `
     <div class="relative z-10 flex flex-col items-center px-6">
       <p class="mb-2 font-mono text-[11px] font-bold uppercase tracking-[0.35em] text-[#e8a94c]">
@@ -380,9 +384,14 @@ export function createStartScreen({ initialQuality = 'high', onQualityChange, on
       <h1 class="club-display mb-3 text-5xl font-black text-[#f6ead4] drop-shadow-[0_4px_24px_rgba(232,169,76,0.28)] sm:text-6xl">
         THE LOST RIFFS
       </h1>
-      <p class="mb-6 max-w-md text-sm leading-relaxed text-[#cbbca6]">
+      <p class="mb-5 max-w-md text-sm leading-relaxed text-[#cbbca6]">
         Your set starts in 15 minutes. Search the underground club, recover all 4 pieces of lost gear, and get past Jason onto the stage.
       </p>
+      ${
+        hasRecord
+          ? `<div class="mb-4 rounded-full border border-[#6e563b] bg-[#1e1610]/90 px-4 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#ffd080]">${recordLine}</div>`
+          : ''
+      }
 
       <div class="mb-5 flex items-center gap-2 rounded-full border border-[#59432d] bg-[#1a130e]/90 p-1">
         ${['low', 'medium', 'high']
@@ -559,40 +568,67 @@ export function createIntroOverlay({ onSkip }) {
 }
 
 /** Victory screen shown after the Stage Mini-Riff & cinematic stage orbit. */
-export function createWinScreen({ onRestart }) {
+export function createWinScreen({ onRestart, onCopyResult }) {
   const el = document.createElement('div')
   el.className = `${OVERLAY_BASE} hidden`
   el.innerHTML = `
     <div class="relative z-10 flex flex-col items-center px-6">
       <p class="mb-2 font-mono text-xs font-bold uppercase tracking-[0.3em] text-[#e8a94c]">The Basement Crowd Goes Wild</p>
       <h2 class="club-display mb-3 text-5xl font-black text-[#ffe0a8] sm:text-6xl">SHOWTIME!</h2>
-      <div data-rating class="mb-4 rounded-full border border-[#e8a94c]/70 bg-[#3a2614]/90 px-5 py-1.5 font-mono text-sm font-black uppercase tracking-[0.2em] text-[#ffe0a8]">
-        ENCORE READY!
+      <div class="mb-4 flex items-center gap-2">
+        <div data-rating class="rounded-full border border-[#e8a94c]/70 bg-[#3a2614]/90 px-5 py-1.5 font-mono text-sm font-black uppercase tracking-[0.2em] text-[#ffe0a8]">
+          ENCORE READY!
+        </div>
+        <span data-newbest class="hidden rounded-full border border-[#ffd080] bg-[#a85524] px-3 py-1 font-mono text-[10px] font-black uppercase tracking-widest text-[#fff3dc]">
+          NEW BEST!
+        </span>
       </div>
-      <div class="mb-7 flex flex-wrap justify-center gap-4 font-mono text-xs text-[#cbbca6]">
+      <div class="mb-2 flex flex-wrap justify-center gap-4 font-mono text-xs text-[#cbbca6]">
+        <span data-clear>Clear: --:--</span>
+        <span>·</span>
         <span data-hits>Riff: 0 / 8</span>
         <span>·</span>
         <span data-combo>Max Combo: 0</span>
-        <span>·</span>
-        <span data-time>Time left: --:--</span>
       </div>
-      <button data-restart class="cursor-pointer rounded-full bg-[#e8a94c] px-10 py-3.5 text-sm font-black uppercase tracking-[0.2em] text-[#140e0a] hover:bg-[#ffd080]">Play Again</button>
+      <p data-best class="mb-7 font-mono text-[11px] uppercase tracking-wider text-[#e8a94c]"></p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <button data-copy class="cursor-pointer rounded-full border border-[#e8a94c]/75 bg-[#261a12] px-7 py-3.5 text-sm font-bold uppercase tracking-[0.16em] text-[#ffe0a8] transition hover:bg-[#3a2614]">Copy Result</button>
+        <button data-restart class="cursor-pointer rounded-full bg-[#e8a94c] px-10 py-3.5 text-sm font-black uppercase tracking-[0.2em] text-[#140e0a] hover:bg-[#ffd080]">Play Again</button>
+      </div>
     </div>
   `
   document.body.appendChild(el)
   const ratingEl = el.querySelector('[data-rating]')
+  const newBestEl = el.querySelector('[data-newbest]')
+  const clearEl = el.querySelector('[data-clear]')
   const hitsEl = el.querySelector('[data-hits]')
   const comboEl = el.querySelector('[data-combo]')
-  const timeEl = el.querySelector('[data-time]')
+  const bestEl = el.querySelector('[data-best]')
+  const copyBtn = el.querySelector('[data-copy]')
   el.querySelector('[data-restart]').addEventListener('click', onRestart)
 
+  copyBtn.addEventListener('click', async () => {
+    const ok = await onCopyResult?.()
+    copyBtn.textContent = ok === false ? 'Copy Failed' : 'Copied!'
+    setTimeout(() => {
+      copyBtn.textContent = 'Copy Result'
+    }, 2000)
+  })
+
   return {
-    show(remaining, riffResult = null) {
-      timeEl.textContent = `Time left: ${formatTime(remaining)}`
+    show({ remaining, elapsedSeconds, riffResult = null, records = null, isNewBestTime = false, isNewBestRating = false }) {
+      const clearSec = typeof elapsedSeconds === 'number' ? elapsedSeconds : Math.max(0, CONFIG.timer.totalSeconds - remaining)
+      clearEl.textContent = `Clear: ${formatTime(clearSec)}`
       if (riffResult) {
         ratingEl.textContent = riffResult.rating
         hitsEl.textContent = `Riff: ${riffResult.hits} / ${riffResult.total}`
         comboEl.textContent = `Max Combo: ${riffResult.maxCombo}`
+      }
+      newBestEl.classList.toggle('hidden', !(isNewBestTime || isNewBestRating))
+      if (records && typeof records.bestElapsedSec === 'number') {
+        bestEl.textContent = `Best: ${formatTime(records.bestElapsedSec)} · ${records.bestRating ?? ''} · Clears: ${records.clears ?? 1}`
+      } else {
+        bestEl.textContent = ''
       }
       el.classList.remove('hidden')
     },
