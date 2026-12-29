@@ -109,6 +109,29 @@ export const CONFIG = {
     totalSeconds: 15 * 60,
   },
 
+  audio: {
+    stageMusicUrl: 'audio/stage-rock.mp3',
+    ambienceUrl: 'audio/club-ambience.ogg',
+    applauseUrl: 'audio/crowd-applause.mp3',
+    guitarChordUrl: 'audio/guitar-pickup.mp3',
+    footstepUrls: [
+      'audio/step-wood-1.ogg',
+      'audio/step-wood-2.ogg',
+      'audio/step-wood-3.ogg',
+    ],
+    defaults: {
+      music: 0.55,
+      ambience: 0.22,
+      sfx: 0.55,
+      muted: false,
+    },
+    stagePositional: {
+      refDistance: 7.5,
+      maxDistance: 50,
+      rolloffFactor: 1.9,
+    },
+  },
+
   qualityPresets: {
     low: {
       label: 'Low',

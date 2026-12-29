@@ -17,6 +17,7 @@ import { createCollectibles, checkPickups, buildGuitarMesh } from './collectible
 import { createNPCs } from './npc.js'
 import { createCrowd } from './crowd.js'
 import { createRiffMinigame } from './climax.js'
+import { createAudioSystem } from './audio.js'
 import { createInput } from './input.js'
 import { createTouchControls, detectTouchDevice } from './touch.js'
 import { loadRecords, saveRun, buildShareText } from './records.js'
@@ -66,6 +67,7 @@ function main() {
   // --- Player root (Green Room spawn facing -X out the doorway) ------------
   const player = createPlayerRoot(scene, CONFIG.player.startPosition, CONFIG.player.startYaw)
   const input = createInput()
+  const audio = createAudioSystem(camera, scene)
 
   // --- Collectibles, NPCs & Living Crowd -----------------------------------
   const collectibles = createCollectibles(scene)
@@ -84,6 +86,8 @@ function main() {
     (pos) => crowd.resolveCollision(pos),
   ])
   controller.walls = boundaries
+  controller.onFootstep = (sprinting) => audio.playFootstep(sprinting)
+  controller.onLand = (intensity) => audio.playLand(intensity)
 
   const followCamera = new ThirdPersonCamera(camera, player, boundaries)
   followCamera.setMode('menu')
@@ -93,7 +97,7 @@ function main() {
   createVignetteOverlay()
   const zoneHud = createZoneHud()
   const timerUI = createTimerUI()
-  const controlsHint = createControlsHint()
+  const controlsHint = createControlsHint({ initialMuted: audio.getSettings().muted })
   const inventoryUI = createInventoryUI()
   const minimap = createMinimap()
   const interactionUI = createInteractionUI()
@@ -160,6 +164,13 @@ function main() {
     syncHudVisibility()
   }
 
+  function toggleMute() {
+    const m = audio.toggleMute()
+    controlsHint.setMuted(m)
+    pauseMenu.setMuted(m)
+  }
+
+  controlsHint.onMuteClick(toggleMute)
   controlsHint.onToggleClick(() => controlsHint.toggle())
   controlsHint.onPauseClick(() => pause())
 
@@ -195,6 +206,7 @@ function main() {
     records: savedRecords,
     onQualityChange: applyQuality,
     onStart: () => {
+      audio.unlock()
       gameState = 'intro'
       startScreen.hide()
       syncHudVisibility()
@@ -207,10 +219,14 @@ function main() {
   const pauseMenu = createPauseMenu({
     initialQuality: qualityKey,
     initialTouch: touchEnabled,
+    initialAudio: audio.getSettings(),
     onResume: () => resume(),
     onRestart: restart,
     onQualityChange: applyQuality,
     onTouchToggle: toggleTouchControls,
+    onVolumeChange: (patch) => audio.setVolumes(patch),
+    onMuteToggle: toggleMute,
+    onCustomTrack: (file) => audio.loadCustomTrack(file),
   })
 
   async function copyResultToClipboard() {
@@ -282,6 +298,7 @@ function main() {
     if (gameState !== 'playing') return
     gameState = 'paused'
     input.clearMovement()
+    audio.setPaused(true)
     mouseLook?.release()
     pauseMenu.show()
     syncHudVisibility()
@@ -291,6 +308,7 @@ function main() {
     if (gameState !== 'paused') return
     gameState = 'playing'
     input.clearMovement()
+    audio.setPaused(false)
     pauseMenu.hide()
     syncHudVisibility()
     timer.update(performance.now())
@@ -301,6 +319,7 @@ function main() {
     if (gameState === 'over') return
     gameState = 'over'
     input.clearMovement()
+    audio.setPaused(true)
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
     mouseLook?.release()
@@ -309,7 +328,8 @@ function main() {
   }
 
   const riffMinigame = createRiffMinigame({
-    onHit: (_lane, isPerfect) => {
+    onHit: (lane, isPerfect) => {
+      audio.playRiffHit(lane, isPerfect)
       beatKick = 1.0
       strumPulse = 1.0
       climaxFactor = Math.min(1, climaxFactor + (isPerfect ? 0.16 : 0.08))
@@ -340,6 +360,7 @@ function main() {
     }
     hasGuitar = true
     climaxFactor = 0.45
+    audio.setClimaxMode(true)
     followCamera.setMode('riff', new THREE.Vector3(0.55, CONFIG.stage.height, 12.1))
     syncHudVisibility()
     inventoryUI.notify('HIT THE FINAL RIFF!', 2400)
@@ -354,6 +375,8 @@ function main() {
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
     mouseLook?.release()
+    audio.setClimaxMode(true)
+    audio.playApplause()
     beatKick = 1.0
     world.triggerFlyers()
     followCamera.setMode('climax', player.position.clone())
@@ -389,6 +412,7 @@ function main() {
       }
     }
     if (input.consumeToggleHints()) controlsHint.toggle()
+    if (input.consumeToggleMute()) toggleMute()
 
     const interactNow = input.consumeInteract()
 
@@ -504,6 +528,7 @@ function main() {
       }
       const newCount = gearCount()
       inventoryUI.setCollected(items)
+      audio.playPickup(Math.max(0, newCount - 1))
 
       if (newCount === items.length) {
         inventoryUI.notify('All gear found! Head to Jason at the stage gate!', 4500)
@@ -574,6 +599,7 @@ function main() {
     collectibles,
     npcSystem,
     crowd,
+    audio,
     startRiff,
     get state() {
       return gameState

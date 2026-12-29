@@ -16,6 +16,7 @@ export function createInput() {
     interactPressed: false,
     pausePressed: false,
     toggleHintsPressed: false,
+    toggleMutePressed: false,
     cameraLeft: false,
     cameraRight: false,
   }
@@ -58,6 +59,9 @@ export function createInput() {
     if (event.code === 'KeyH') {
       if (!event.repeat) state.toggleHintsPressed = true
     }
+    if (event.code === 'KeyM') {
+      if (!event.repeat) state.toggleMutePressed = true
+    }
   }
 
   function onKeyUp(event) {
@@ -92,6 +96,7 @@ export function createInput() {
     consumeInteract: () => consume('interactPressed'),
     consumePause: () => consume('pausePressed'),
     consumeToggleHints: () => consume('toggleHintsPressed'),
+    consumeToggleMute: () => consume('toggleMutePressed'),
     triggerJump() {
       state.jumpPressed = true
     },

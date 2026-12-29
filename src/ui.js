@@ -68,13 +68,19 @@ export function createTimerUI() {
   }
 }
 
-/** Top-right controls reference (toggle with H) + Pause button. */
-export function createControlsHint() {
+/** Top-right controls reference (toggle with H) + Sound Mute (M) + Pause button. */
+export function createControlsHint({ initialMuted = false } = {}) {
   const wrap = document.createElement('div')
   wrap.className = 'fixed top-3 right-3 z-20 flex flex-col items-end gap-2'
 
   const statusRow = document.createElement('div')
   statusRow.className = 'flex items-center gap-2'
+
+  const muteBtn = document.createElement('button')
+  muteBtn.className =
+    'club-panel cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#e8d9c0] hover:border-[#e8a94c]'
+  muteBtn.textContent = initialMuted ? 'SOUND: OFF (M)' : 'SOUND: ON (M)'
+  statusRow.appendChild(muteBtn)
 
   const toggleBtn = document.createElement('button')
   toggleBtn.className =
@@ -112,6 +118,9 @@ export function createControlsHint() {
   }
 
   return {
+    onMuteClick(fn) {
+      muteBtn.addEventListener('click', fn)
+    },
     onToggleClick(fn) {
       toggleBtn.addEventListener('click', fn)
     },
@@ -127,6 +136,11 @@ export function createControlsHint() {
     setTouchLayout(isTouch) {
       toggleBtn.classList.toggle('hidden', isTouch)
       if (isTouch) setVisible(false)
+    },
+    setMuted(m) {
+      muteBtn.textContent = m ? 'SOUND: OFF (M)' : 'SOUND: ON (M)'
+      muteBtn.classList.toggle('text-[#c25444]', m)
+      muteBtn.classList.toggle('text-[#e8d9c0]', !m)
     },
   }
 }
@@ -456,21 +470,26 @@ export function createStartScreen({ initialQuality = 'high', records = null, onQ
   }
 }
 
-/** Pause menu with Resume, Quality selector, Touch toggle, Restart. */
+/** Pause menu with Resume, Quality selector, Audio Mixer, Touch toggle, Restart. */
 export function createPauseMenu({
   initialQuality = 'high',
   initialTouch = false,
+  initialAudio = { music: 0.55, ambience: 0.22, sfx: 0.55, muted: false },
   onResume,
   onRestart,
   onQualityChange,
   onTouchToggle,
+  onVolumeChange,
+  onMuteToggle,
+  onCustomTrack,
 }) {
   const el = document.createElement('div')
   el.className = `${OVERLAY_BASE} hidden`
+  const pct = (v) => `${Math.round(v * 100)}%`
   el.innerHTML = `
-    <div class="relative z-10 flex flex-col items-center">
-      <h2 class="club-display mb-6 text-4xl font-black text-[#f6ead4]">PAUSED</h2>
-      <div class="mb-5 flex items-center gap-2 rounded-full border border-[#59432d] bg-[#1a130e] p-1">
+    <div class="relative z-10 flex flex-col items-center px-4">
+      <h2 class="club-display mb-5 text-4xl font-black text-[#f6ead4]">PAUSED</h2>
+      <div class="mb-4 flex items-center gap-2 rounded-full border border-[#59432d] bg-[#1a130e] p-1">
         ${['low', 'medium', 'high']
           .map(
             (q) =>
@@ -480,6 +499,37 @@ export function createPauseMenu({
           )
           .join('')}
       </div>
+
+      <!-- Audio Mixer -->
+      <div class="club-panel mb-5 w-72 rounded-xl px-4 py-3 text-left">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#e8a94c]">Audio Mixer</span>
+          <button data-mute class="cursor-pointer rounded border border-[#6e563b] bg-[#241b14] px-2 py-0.5 font-mono text-[10px] font-bold text-[#f4ead8] hover:border-[#e8a94c]">${initialAudio.muted ? 'MUTED' : 'MUTE ALL'}</button>
+        </div>
+        ${[
+          ['music', 'Music', initialAudio.music],
+          ['ambience', 'Ambience', initialAudio.ambience],
+          ['sfx', 'SFX', initialAudio.sfx],
+        ]
+          .map(
+            ([key, label, val]) => `
+          <label class="mb-1.5 flex items-center gap-2 text-[11px] text-[#dfd1ba] last:mb-0">
+            <span class="w-16 font-mono text-[10px] uppercase tracking-wider text-[#b8a790]">${label}</span>
+            <input data-vol="${key}" type="range" min="0" max="100" value="${Math.round(val * 100)}"
+              class="h-1.5 flex-1 cursor-pointer accent-[#e8a94c]" />
+            <span data-vol-lbl="${key}" class="w-8 text-right font-mono text-[10px] tabular-nums text-[#ffd080]">${pct(val)}</span>
+          </label>`,
+          )
+          .join('')}
+        <div class="mt-2.5 border-t border-[#3d2e20] pt-2">
+          <input data-file type="file" accept="audio/*" class="hidden" />
+          <button data-load-track class="w-full cursor-pointer rounded-md border border-[#6e563b] bg-[#1e1610] py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#e8d9c0] hover:border-[#e8a94c] hover:text-[#ffe0a8]">
+            Load Custom Stage Song
+          </button>
+          <p data-track-name class="mt-1 truncate text-center font-mono text-[10px] text-[#b8a790]"></p>
+        </div>
+      </div>
+
       <div class="flex flex-col gap-2.5 w-60">
         <button data-resume class="cursor-pointer rounded-full bg-[#e8a94c] py-2.5 text-sm font-black uppercase tracking-widest text-[#140e0a] hover:bg-[#ffd080]">Resume</button>
         <button data-touch class="cursor-pointer rounded-full border border-[#6e563b] py-2.5 text-sm font-semibold text-[#efe4cf] hover:border-[#e8a94c]">Touch Controls: ${initialTouch ? 'ON' : 'OFF'}</button>
@@ -490,7 +540,12 @@ export function createPauseMenu({
   document.body.appendChild(el)
 
   const touchBtn = el.querySelector('[data-touch]')
+  const muteBtn = el.querySelector('[data-mute]')
+  const fileInput = el.querySelector('[data-file]')
+  const loadBtn = el.querySelector('[data-load-track]')
+  const trackNameEl = el.querySelector('[data-track-name]')
   const qButtons = [...el.querySelectorAll('[data-quality]')]
+
   function setQualityActive(q) {
     qButtons.forEach((b) => {
       const active = b.dataset.quality === q
@@ -505,6 +560,24 @@ export function createPauseMenu({
       onQualityChange?.(b.dataset.quality)
     }),
   )
+  el.querySelectorAll('[data-vol]').forEach((slider) => {
+    slider.addEventListener('input', () => {
+      const key = slider.dataset.vol
+      const val = Number(slider.value) / 100
+      const lbl = el.querySelector(`[data-vol-lbl="${key}"]`)
+      if (lbl) lbl.textContent = pct(val)
+      onVolumeChange?.({ [key]: val })
+    })
+  })
+  muteBtn.addEventListener('click', () => onMuteToggle?.())
+  loadBtn.addEventListener('click', () => fileInput.click())
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0]
+    if (!file) return
+    trackNameEl.textContent = 'Loading…'
+    const res = await onCustomTrack?.(file)
+    trackNameEl.textContent = res?.ok ? `Playing: ${res.name}` : 'Unsupported audio file'
+  })
   el.querySelector('[data-resume]').addEventListener('click', onResume)
   el.querySelector('[data-restart]').addEventListener('click', onRestart)
   touchBtn.addEventListener('click', () => onTouchToggle?.())
@@ -515,6 +588,11 @@ export function createPauseMenu({
     setQualityActive,
     setTouchEnabled(on) {
       touchBtn.textContent = on ? 'Touch Controls: ON' : 'Touch Controls: OFF'
+    },
+    setMuted(m) {
+      muteBtn.textContent = m ? 'UNMUTE' : 'MUTE ALL'
+      muteBtn.classList.toggle('border-[#c24234]', m)
+      muteBtn.classList.toggle('text-[#e05b4a]', m)
     },
   }
 }
