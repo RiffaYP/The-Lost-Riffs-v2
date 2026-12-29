@@ -17,6 +17,7 @@ import { createCollectibles, checkPickups, buildGuitarMesh } from './collectible
 import { createNPCs } from './npc.js'
 import { createCrowd } from './crowd.js'
 import { createRiffMinigame } from './climax.js'
+import { createPuzzles } from './puzzles.js'
 import { createAudioSystem } from './audio.js'
 import { createInput } from './input.js'
 import { createTouchControls, detectTouchDevice } from './touch.js'
@@ -115,6 +116,8 @@ function main() {
   let strumPulse = 0
   let lastRiffResult = null
   let lastElapsedSeconds = 0
+  let shuffleGear = false
+  let riffDifficulty = 'normal'
   let savedRecords = loadRecords()
   let hasGuitar = false
   let equippedGuitar = null
@@ -200,12 +203,53 @@ function main() {
     onSkip: () => followCamera.skipIntro(),
   })
 
+  // --- Interactive Per-Gear Puzzles (Padlock, Setlist Clue, FOH Unplug) ----
+  const SETLIST_POS = new THREE.Vector3(17.1, 0, 2.2)
+
+  function collectGearItem(item, noteMsg) {
+    if (!item || item.collected) return
+    item.locked = false
+    item.collected = true
+    if (item.id === 'guitar') {
+      hasGuitar = true
+      equippedGuitar?.setEquipped(true)
+      equippedGuitar?.setMode('back')
+    }
+    collectibles.disposeItem(item)
+    const newCount = gearCount()
+    inventoryUI.setCollected(items)
+    audio.playPickup(Math.max(0, newCount - 1))
+    if (newCount === items.length) {
+      inventoryUI.notify('All gear found! Head to Jason at the stage gate!', 4500)
+    } else {
+      inventoryUI.notify(noteMsg ?? `Picked up: ${item.label}`, 2400)
+    }
+  }
+
+  const puzzles = createPuzzles({
+    onGuitarUnlock: () => {
+      const g = items.find((i) => i.id === 'guitar')
+      collectGearItem(g, 'Unlocked Guitar Case!')
+    },
+    onInterfaceUnlock: () => {
+      const iface = items.find((i) => i.id === 'interface')
+      collectGearItem(iface, 'Safely unplugged Audio Interface!')
+    },
+    onClose: () => {
+      input.clearMovement()
+      input.consumeInteract()
+    },
+  })
+
   // --- Start / Pause / Win / Game Over screens -----------------------------
   const startScreen = createStartScreen({
     initialQuality: qualityKey,
     records: savedRecords,
     onQualityChange: applyQuality,
-    onStart: () => {
+    onStart: (opts = {}) => {
+      shuffleGear = Boolean(opts.shuffleGear)
+      riffDifficulty = opts.riffDifficulty === 'rockstar' ? 'rockstar' : 'normal'
+      collectibles.applyLayout(shuffleGear)
       audio.unlock()
       gameState = 'intro'
       startScreen.hide()
@@ -234,6 +278,7 @@ function main() {
       elapsedSeconds: lastElapsedSeconds,
       remainingSeconds: timeRemaining,
       riffResult: lastRiffResult,
+      shuffled: shuffleGear,
     })
     try {
       if (navigator.clipboard?.writeText) {
@@ -288,9 +333,9 @@ function main() {
   mouseLook = createMouseLook(
     renderer.domElement,
     followCamera,
-    () => gameState === 'playing',
+    () => gameState === 'playing' && !puzzles.isOpen(),
     () => {
-      if (gameState === 'playing') pause()
+      if (gameState === 'playing' && !puzzles.isOpen()) pause()
     },
   )
 
@@ -363,8 +408,8 @@ function main() {
     audio.setClimaxMode(true)
     followCamera.setMode('riff', new THREE.Vector3(0.55, CONFIG.stage.height, 12.1))
     syncHudVisibility()
-    inventoryUI.notify('HIT THE FINAL RIFF!', 2400)
-    riffMinigame.start()
+    inventoryUI.notify(riffDifficulty === 'rockstar' ? 'ROCKSTAR FINAL RIFF!' : 'HIT THE FINAL RIFF!', 2400)
+    riffMinigame.start(riffDifficulty)
   }
 
   function startClimax() {
@@ -402,7 +447,9 @@ function main() {
     elapsed += dt
 
     if (input.consumePause()) {
-      if (gameState === 'playing' && interactionUI.isDialogueOpen()) {
+      if (puzzles.isOpen()) {
+        puzzles.close()
+      } else if (gameState === 'playing' && interactionUI.isDialogueOpen()) {
         interactionUI.hideDialogue()
         dialogueNpc = null
       } else if (gameState === 'playing') {
@@ -456,6 +503,7 @@ function main() {
           remaining: timeRemaining,
           elapsedSeconds: lastElapsedSeconds,
           riffResult: lastRiffResult,
+          shuffled: shuffleGear,
           ...saved,
         })
       }
@@ -482,6 +530,13 @@ function main() {
   }
 
   function simulate(dt, interactNow) {
+    if (puzzles.isOpen()) {
+      input.clearMovement()
+      interactionUI.setPrompt(false)
+      touchControls.setInteractHighlight(false)
+      return
+    }
+
     npcSystem.updateColliders(gearCount())
     controller.update(dt)
     const speed = Math.hypot(controller.velocity.x, controller.velocity.z)
@@ -514,30 +569,19 @@ function main() {
       zoneHud.setObjective('Walk onto the Main Stage!')
     }
 
-    // Collectibles pickup
+    // Collectibles pickup (skips locked gear until solved)
     const picked = checkPickups(items, player.position)
     if (picked.length > 0) {
       for (const item of picked) {
-        item.collected = true
-        if (item.id === 'guitar') {
-          hasGuitar = true
-          equippedGuitar?.setEquipped(true)
-          equippedGuitar?.setMode('back')
-        }
-        collectibles.disposeItem(item)
-      }
-      const newCount = gearCount()
-      inventoryUI.setCollected(items)
-      audio.playPickup(Math.max(0, newCount - 1))
-
-      if (newCount === items.length) {
-        inventoryUI.notify('All gear found! Head to Jason at the stage gate!', 4500)
-      } else {
-        inventoryUI.notify(`Picked up: ${picked.map((p) => p.label).join(', ')}`, 2400)
+        collectGearItem(item)
       }
     }
 
-    // NPC interaction
+    // Contextual interaction priority: Locked Gear -> Setlist Clue -> NPC
+    const nearLocked = collectibles.getNearestLocked(player.position, 2.4)
+    const setlistDx = player.position.x - SETLIST_POS.x
+    const setlistDz = player.position.z - SETLIST_POS.z
+    const nearSetlist = setlistDx * setlistDx + setlistDz * setlistDz <= 2.5 * 2.5
     activeNpc = npcSystem.getNearest(player.position)
 
     if (dialogueNpc && interactionUI.isDialogueOpen()) {
@@ -549,19 +593,36 @@ function main() {
       }
     }
 
-    interactionUI.setPrompt(
-      activeNpc !== null && !interactionUI.isDialogueOpen(),
-      activeNpc ? `Talk to ${activeNpc.name}` : 'Talk',
-    )
+    let promptLabel = ''
+    if (!interactionUI.isDialogueOpen()) {
+      if (nearLocked) {
+        promptLabel = nearLocked.lockType === 'case' ? 'Unlock Guitar Case' : 'Unplug Audio Interface'
+      } else if (nearSetlist) {
+        promptLabel = 'Read Setlist Note'
+      } else if (activeNpc) {
+        promptLabel = `Talk to ${activeNpc.name}`
+      }
+    }
+
+    interactionUI.setPrompt(promptLabel.length > 0, promptLabel)
     touchControls.setInteractHighlight(
-      activeNpc !== null || interactionUI.isDialogueOpen(),
-      interactionUI.isDialogueOpen() ? 'Close' : 'Talk',
+      promptLabel.length > 0 || interactionUI.isDialogueOpen(),
+      interactionUI.isDialogueOpen() ? 'Close' : nearLocked ? 'Open' : nearSetlist ? 'Read' : 'Talk',
     )
 
     if (interactNow) {
       if (interactionUI.isDialogueOpen()) {
         interactionUI.hideDialogue()
         dialogueNpc = null
+      } else if (nearLocked) {
+        input.clearMovement()
+        mouseLook?.release()
+        if (nearLocked.lockType === 'case') puzzles.openGuitarPadlock()
+        else puzzles.openFohSwitchboard()
+      } else if (nearSetlist) {
+        input.clearMovement()
+        mouseLook?.release()
+        puzzles.openSetlistClue()
       } else if (activeNpc) {
         npcSystem.triggerTalk(activeNpc)
         const line = activeNpc.getDialogue(items)
@@ -597,6 +658,7 @@ function main() {
     controller,
     followCamera,
     collectibles,
+    puzzles,
     npcSystem,
     crowd,
     audio,

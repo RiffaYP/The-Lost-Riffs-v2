@@ -407,6 +407,17 @@ export function createStartScreen({ initialQuality = 'high', records = null, onQ
           : ''
       }
 
+      <div class="mb-3 flex flex-wrap justify-center gap-2">
+        <div class="flex items-center gap-1 rounded-full border border-[#59432d] bg-[#1a130e]/90 p-1">
+          <button data-shuffle="false" class="cursor-pointer rounded-full bg-[#e8a94c] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#140e0a]">Classic Gear</button>
+          <button data-shuffle="true" class="cursor-pointer rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#b8a790] hover:text-[#f4ead8]">Shuffle</button>
+        </div>
+        <div class="flex items-center gap-1 rounded-full border border-[#59432d] bg-[#1a130e]/90 p-1">
+          <button data-diff="normal" class="cursor-pointer rounded-full bg-[#e8a94c] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#140e0a]">Normal Riff</button>
+          <button data-diff="rockstar" class="cursor-pointer rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#b8a790] hover:text-[#f4ead8]">Rockstar</button>
+        </div>
+      </div>
+
       <div class="mb-5 flex items-center gap-2 rounded-full border border-[#59432d] bg-[#1a130e]/90 p-1">
         ${['low', 'medium', 'high']
           .map(
@@ -437,6 +448,32 @@ export function createStartScreen({ initialQuality = 'high', records = null, onQ
   const barEl = el.querySelector('[data-bar]')
   const statusEl = el.querySelector('[data-status]')
   const qButtons = [...el.querySelectorAll('[data-quality]')]
+  const shuffleBtns = [...el.querySelectorAll('[data-shuffle]')]
+  const diffBtns = [...el.querySelectorAll('[data-diff]')]
+
+  let shuffleGear = false
+  let riffDifficulty = 'normal'
+
+  function styleToggle(btns, activeVal, attr) {
+    btns.forEach((b) => {
+      const active = b.dataset[attr] === String(activeVal)
+      b.className = `cursor-pointer rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+        active ? 'bg-[#e8a94c] text-[#140e0a]' : 'text-[#b8a790] hover:text-[#f4ead8]'
+      }`
+    })
+  }
+  shuffleBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      shuffleGear = b.dataset.shuffle === 'true'
+      styleToggle(shuffleBtns, shuffleGear, 'shuffle')
+    })
+  })
+  diffBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      riffDifficulty = b.dataset.diff
+      styleToggle(diffBtns, riffDifficulty, 'diff')
+    })
+  })
 
   qButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -455,7 +492,7 @@ export function createStartScreen({ initialQuality = 'high', records = null, onQ
     })
   }
 
-  startBtn.addEventListener('click', () => onStart?.(statusEl))
+  startBtn.addEventListener('click', () => onStart?.({ shuffleGear, riffDifficulty }, statusEl))
 
   return {
     setProgress(frac, label) {
@@ -653,10 +690,11 @@ export function createWinScreen({ onRestart, onCopyResult }) {
     <div class="relative z-10 flex flex-col items-center px-6">
       <p class="mb-2 font-mono text-xs font-bold uppercase tracking-[0.3em] text-[#e8a94c]">The Basement Crowd Goes Wild</p>
       <h2 class="club-display mb-3 text-5xl font-black text-[#ffe0a8] sm:text-6xl">SHOWTIME!</h2>
-      <div class="mb-4 flex items-center gap-2">
+      <div class="mb-4 flex flex-wrap items-center justify-center gap-2">
         <div data-rating class="rounded-full border border-[#e8a94c]/70 bg-[#3a2614]/90 px-5 py-1.5 font-mono text-sm font-black uppercase tracking-[0.2em] text-[#ffe0a8]">
           ENCORE READY!
         </div>
+        <span data-mode class="hidden rounded-full border border-[#8c6b42] bg-[#1e1610] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#e8a94c]"></span>
         <span data-newbest class="hidden rounded-full border border-[#ffd080] bg-[#a85524] px-3 py-1 font-mono text-[10px] font-black uppercase tracking-widest text-[#fff3dc]">
           NEW BEST!
         </span>
@@ -677,6 +715,7 @@ export function createWinScreen({ onRestart, onCopyResult }) {
   `
   document.body.appendChild(el)
   const ratingEl = el.querySelector('[data-rating]')
+  const modeEl = el.querySelector('[data-mode]')
   const newBestEl = el.querySelector('[data-newbest]')
   const clearEl = el.querySelector('[data-clear]')
   const hitsEl = el.querySelector('[data-hits]')
@@ -694,7 +733,7 @@ export function createWinScreen({ onRestart, onCopyResult }) {
   })
 
   return {
-    show({ remaining, elapsedSeconds, riffResult = null, records = null, isNewBestTime = false, isNewBestRating = false }) {
+    show({ remaining, elapsedSeconds, riffResult = null, shuffled = false, records = null, isNewBestTime = false, isNewBestRating = false }) {
       const clearSec = typeof elapsedSeconds === 'number' ? elapsedSeconds : Math.max(0, CONFIG.timer.totalSeconds - remaining)
       clearEl.textContent = `Clear: ${formatTime(clearSec)}`
       if (riffResult) {
@@ -702,6 +741,11 @@ export function createWinScreen({ onRestart, onCopyResult }) {
         hitsEl.textContent = `Riff: ${riffResult.hits} / ${riffResult.total}`
         comboEl.textContent = `Max Combo: ${riffResult.maxCombo}`
       }
+      const tags = []
+      if (riffResult?.difficulty === 'rockstar') tags.push('ROCKSTAR')
+      if (shuffled) tags.push('SHUFFLED')
+      modeEl.textContent = tags.join(' · ')
+      modeEl.classList.toggle('hidden', tags.length === 0)
       newBestEl.classList.toggle('hidden', !(isNewBestTime || isNewBestRating))
       if (records && typeof records.bestElapsedSec === 'number') {
         bestEl.textContent = `Best: ${formatTime(records.bestElapsedSec)} · ${records.bestRating ?? ''} · Clears: ${records.clears ?? 1}`

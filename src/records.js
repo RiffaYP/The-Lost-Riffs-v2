@@ -70,13 +70,17 @@ export function saveRun({ elapsedSeconds, riffResult }) {
   }
 }
 
-export function buildShareText({ elapsedSeconds, remainingSeconds, riffResult }) {
+export function buildShareText({ elapsedSeconds, remainingSeconds, riffResult, shuffled = false }) {
   const rating = riffResult?.rating ?? 'ENCORE READY!'
   const hits = riffResult?.hits ?? 0
   const total = riffResult?.total ?? 8
   const maxCombo = riffResult?.maxCombo ?? 0
+  const tags = []
+  if (riffResult?.difficulty === 'rockstar') tags.push('Rockstar')
+  if (shuffled) tags.push('Shuffled')
+  const modeSuffix = tags.length > 0 ? ` [${tags.join(' · ')}]` : ''
   return [
-    `I cleared THE LOST RIFFS in ${formatTime(elapsedSeconds)}! (${formatTime(remainingSeconds)} left)`,
+    `I cleared THE LOST RIFFS${modeSuffix} in ${formatTime(elapsedSeconds)}! (${formatTime(remainingSeconds)} left)`,
     `Final Riff: ${rating} · ${hits}/${total} notes · Max Combo ${maxCombo}`,
     `Play in your browser: https://riffayp.github.io/The-Lost-Riffs-v2/`,
   ].join('\n')

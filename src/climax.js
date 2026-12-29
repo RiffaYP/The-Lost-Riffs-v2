@@ -9,21 +9,47 @@ const LANES = [
   { key: 'KeyF', label: 'F' },
 ]
 
-// 8 iconic rock riff notes spaced over ~8.2s with 1.4s lead-in
-const RIFF_CHART = [
-  { lane: 0, time: 1.4 },
-  { lane: 1, time: 2.3 },
-  { lane: 2, time: 3.15 },
-  { lane: 0, time: 4.0 },
-  { lane: 1, time: 4.85 },
-  { lane: 3, time: 5.7 },
-  { lane: 2, time: 6.55 },
-  { lane: 3, time: 7.45 },
-]
-
-const PERFECT_WIN = 0.12
-const GOOD_WIN = 0.28
-const TRAVEL_TIME = 1.45
+// Two Final Riff difficulty charts
+const CHARTS = {
+  normal: {
+    label: 'Final Riff',
+    travelTime: 1.45,
+    perfectWin: 0.12,
+    goodWin: 0.28,
+    notes: [
+      { lane: 0, time: 1.4 },
+      { lane: 1, time: 2.3 },
+      { lane: 2, time: 3.15 },
+      { lane: 0, time: 4.0 },
+      { lane: 1, time: 4.85 },
+      { lane: 3, time: 5.7 },
+      { lane: 2, time: 6.55 },
+      { lane: 3, time: 7.45 },
+    ],
+  },
+  rockstar: {
+    label: 'Final Riff · Rockstar',
+    travelTime: 1.15,
+    perfectWin: 0.1,
+    goodWin: 0.23,
+    notes: [
+      { lane: 0, time: 1.2 },
+      { lane: 1, time: 1.8 },
+      { lane: 2, time: 2.35 },
+      { lane: 3, time: 2.9 },
+      { lane: 2, time: 3.45 },
+      { lane: 1, time: 4.0 },
+      { lane: 0, time: 4.55 },
+      { lane: 2, time: 5.1 },
+      { lane: 1, time: 5.65 },
+      { lane: 3, time: 6.2 },
+      { lane: 2, time: 6.75 },
+      { lane: 0, time: 7.3 },
+      { lane: 3, time: 7.85 },
+      { lane: 1, time: 8.45 },
+    ],
+  },
+}
 
 export function createRiffMinigame({ onHit, onMiss, onFinish }) {
   const el = document.createElement('div')
@@ -31,7 +57,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
     'club-panel fixed bottom-5 left-1/2 z-40 hidden w-[min(560px,calc(100vw-1.5rem))] -translate-x-1/2 rounded-xl px-4 py-3 text-center'
   el.innerHTML = `
     <div class="mb-2 flex items-center justify-between text-[11px]">
-      <span class="font-mono font-bold uppercase tracking-[0.22em] text-[#e8a94c]">Final Riff</span>
+      <span data-title class="font-mono font-bold uppercase tracking-[0.22em] text-[#e8a94c]">Final Riff</span>
       <span data-feedback class="font-mono text-xs font-black tracking-wider text-[#ffd080] h-4">HIT A / S / D / F (or Space)</span>
       <button data-skip class="cursor-pointer font-mono text-[10px] uppercase tracking-wider text-[#b8a790] hover:text-[#f4ead8]">Skip (Enter)</button>
     </div>
@@ -48,12 +74,13 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
       <div data-notes class="pointer-events-none absolute inset-0"></div>
     </div>
     <div class="mt-2 flex items-center justify-between px-1 font-mono text-[11px] text-[#cbbca6]">
-      <span data-progress>0 / ${RIFF_CHART.length}</span>
+      <span data-progress>0 / 8</span>
       <span data-combo class="text-[#e8a94c] font-bold">Combo: 0</span>
     </div>
   `
   document.body.appendChild(el)
 
+  const titleEl = el.querySelector('[data-title]')
   const feedbackEl = el.querySelector('[data-feedback]')
   const notesWrap = el.querySelector('[data-notes]')
   const progressEl = el.querySelector('[data-progress]')
@@ -62,6 +89,8 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
   const laneButtons = [...el.querySelectorAll('[data-lane]')]
 
   let active = false
+  let activeDiff = 'normal'
+  let chart = CHARTS.normal
   let elapsed = 0
   let notes = []
   let hits = 0
@@ -88,9 +117,12 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
   }
 
   function computeRating() {
-    if (hits >= 7 && perfects >= 4) return 'LEGENDARY SET!'
-    if (hits >= 6) return 'CROWD FAVORITE!'
-    if (hits >= 4) return 'SOLID GIG!'
+    const total = chart.notes.length
+    const hitRatio = hits / total
+    const perfRatio = perfects / total
+    if (hitRatio >= 0.87 && perfRatio >= 0.5) return 'LEGENDARY SET!'
+    if (hitRatio >= 0.72) return 'CROWD FAVORITE!'
+    if (hitRatio >= 0.5) return 'SOLID GIG!'
     return 'ENCORE READY!'
   }
 
@@ -105,9 +137,10 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
     onFinish?.({
       hits,
       perfects,
-      total: RIFF_CHART.length,
+      total: chart.notes.length,
       maxCombo,
       rating: computeRating(),
+      difficulty: activeDiff,
     })
   }
 
@@ -119,7 +152,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
       if (n.resolved) continue
       if (!anyLane && n.lane !== laneIdx) continue
       const diff = Math.abs(elapsed - n.time)
-      if (diff <= GOOD_WIN && diff < bestAbs) {
+      if (diff <= chart.goodWin && diff < bestAbs) {
         bestAbs = diff
         best = n
       }
@@ -132,7 +165,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
 
     best.resolved = true
     best.el.remove()
-    const isPerfect = bestAbs <= PERFECT_WIN
+    const isPerfect = bestAbs <= chart.perfectWin
     hits++
     if (isPerfect) perfects++
     combo++
@@ -140,7 +173,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
 
     flashLane(best.lane, true)
     setFeedback(isPerfect ? 'PERFECT!' : 'ROCK ON!', isPerfect ? '#ffe0a8' : '#e8a94c')
-    progressEl.textContent = `${hits} / ${RIFF_CHART.length}`
+    progressEl.textContent = `${hits} / ${chart.notes.length}`
     comboEl.textContent = `Combo: ${combo}`
     onHit?.(best.lane, isPerfect, combo)
   }
@@ -188,7 +221,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
     for (const n of notes) {
       if (n.resolved) continue
       const timeUntil = n.time - elapsed
-      if (timeUntil < -GOOD_WIN) {
+      if (timeUntil < -chart.goodWin) {
         n.resolved = true
         n.el.remove()
         combo = 0
@@ -197,7 +230,7 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
         onMiss?.(n.lane)
         continue
       }
-      const prog = 1 - timeUntil / TRAVEL_TIME
+      const prog = 1 - timeUntil / chart.travelTime
       if (prog < -0.1 || prog > 1.25) {
         n.el.style.opacity = '0'
       } else {
@@ -207,15 +240,17 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
       }
     }
 
-    if (elapsed >= RIFF_CHART[RIFF_CHART.length - 1].time + 0.85) {
+    if (elapsed >= chart.notes[chart.notes.length - 1].time + 0.85) {
       finish()
       return
     }
     rafId = requestAnimationFrame(tick)
   }
 
-  function start() {
+  function start(difficulty = 'normal') {
     if (active) return
+    activeDiff = difficulty === 'rockstar' ? 'rockstar' : 'normal'
+    chart = CHARTS[activeDiff]
     active = true
     elapsed = 0
     hits = 0
@@ -223,11 +258,12 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
     combo = 0
     maxCombo = 0
     notesWrap.innerHTML = ''
-    progressEl.textContent = `0 / ${RIFF_CHART.length}`
+    titleEl.textContent = chart.label
+    progressEl.textContent = `0 / ${chart.notes.length}`
     comboEl.textContent = 'Combo: 0'
     setFeedback('GET READY…', '#ffd080')
 
-    notes = RIFF_CHART.map((entry) => {
+    notes = chart.notes.map((entry) => {
       const bar = document.createElement('div')
       bar.className =
         'absolute top-0 h-4 w-[18%] rounded-full border border-[#ffe4bd] bg-[#c87932] shadow-[0_0_10px_rgba(232,169,76,0.55)]'
