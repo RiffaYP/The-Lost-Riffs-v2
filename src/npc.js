@@ -31,7 +31,7 @@ export const NPC_DEFS = [
         return `Still missing ${missing.length} piece(s). Your Audio Interface is patched in at ${hint} — flip all 3 switches OFF on the patchbay to safely unplug it.`
       }
       if (next.id === 'pedal') {
-        return `Still missing ${missing.length} piece(s). Your Distortion Pedal is sitting at ${hint} — hop up the wooden crate next to it.`
+        return `Still missing ${missing.length} piece(s). Your Distortion Pedal is sitting at ${hint} — hop up onto the flight case to grab it.`
       }
       return `Still missing ${missing.length} piece(s). Try checking ${hint} for your ${next.label}.`
     },

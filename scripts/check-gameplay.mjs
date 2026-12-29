@@ -59,14 +59,47 @@ assert(
   'unlocked guitar SHOULD be picked up',
 )
 
-// 4c. Shuffle Gear ALT_LOCATIONS must define 3 valid unobstructed spots per item
+// 4c. Shuffle Gear ALT_LOCATIONS must define 3 valid unobstructed, reachable spots per item
+const bobAmp = CONFIG.collectibles.bobAmplitude
+const w = CONFIG.world
+const pedalCrateHeights = [1.3, 1.1, 1.2]
 for (const id of ['guitar', 'pedal', 'interface', 'phone']) {
   const spots = ALT_LOCATIONS[id]
   assert(Array.isArray(spots) && spots.length === 3, `expected 3 ALT_LOCATIONS for ${id}`)
-  for (const s of spots) {
-    assert(s.position && Number.isFinite(s.position.x) && Number.isFinite(s.position.y) && Number.isFinite(s.position.z), `invalid spot pos for ${id}`)
-    assert(typeof s.ringY === 'number' && typeof s.zoneHint === 'string' && s.zoneHint.length > 0, `invalid spot metadata for ${id}`)
-  }
+  spots.forEach((s, idx) => {
+    assert(s.position && Number.isFinite(s.position.x) && Number.isFinite(s.position.y) && Number.isFinite(s.position.z), `invalid spot pos for ${id}[${idx}]`)
+    assert(typeof s.ringY === 'number' && typeof s.zoneHint === 'string' && s.zoneHint.length > 0, `invalid spot metadata for ${id}[${idx}]`)
+    assert(
+      s.position.x > w.minX + 0.6 && s.position.x < w.maxX - 0.6 &&
+      s.position.z > w.minZ + 0.6 && s.position.z < w.maxZ - 0.6,
+      `${id}[${idx}] out of world bounds`,
+    )
+
+    const lowPos = s.position.clone().setY(s.position.y - bobAmp)
+    const highPos = s.position.clone().setY(s.position.y + bobAmp)
+    if (id === 'pedal') {
+      const lowMock = { id, collected: false, locked: false, mesh: { position: lowPos } }
+      const highMock = { id, collected: false, locked: false, mesh: { position: highPos } }
+      assert(
+        checkPickups([lowMock], new THREE.Vector3(s.position.x, 0, s.position.z)).length === 0,
+        `pedal[${idx}] should NOT be reachable from floor y=0 even at lowest bob (${lowPos.y.toFixed(2)})`,
+      )
+      const crateY = pedalCrateHeights[idx]
+      assert(
+        checkPickups([lowMock], new THREE.Vector3(s.position.x, crateY, s.position.z)).length === 1 &&
+        checkPickups([highMock], new THREE.Vector3(s.position.x, crateY, s.position.z)).length === 1,
+        `pedal[${idx}] should be reachable from crate top y=${crateY} across full bob range`,
+      )
+    } else {
+      const lowMock = { id, collected: false, locked: false, mesh: { position: lowPos } }
+      const highMock = { id, collected: false, locked: false, mesh: { position: highPos } }
+      assert(
+        checkPickups([lowMock], new THREE.Vector3(s.position.x, 0, s.position.z)).length === 1 &&
+        checkPickups([highMock], new THREE.Vector3(s.position.x, 0, s.position.z)).length === 1,
+        `${id}[${idx}] should be reachable from floor y=0 across full bob range`,
+      )
+    }
+  })
 }
 
 // 5. Stage gate barrier anti-vault check (mock minimal scene + FBXLoader stubs)

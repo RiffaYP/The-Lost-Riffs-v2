@@ -14,7 +14,7 @@ export const ALT_LOCATIONS = {
   ],
   pedal: [
     { position: new THREE.Vector3(-6.5, 2.05, -15.0), ringY: 1.32, zoneHint: 'Storage Dock (on tall flight cases)' },
-    { position: new THREE.Vector3(-14.5, 1.85, -15.8), ringY: 1.12, zoneHint: 'Storage Dock (west flight-case stack)' },
+    { position: new THREE.Vector3(-14.5, 1.92, -15.8), ringY: 1.12, zoneHint: 'Storage Dock (west flight-case stack)' },
     { position: new THREE.Vector3(16.2, 1.95, -14.5), ringY: 1.22, zoneHint: 'Storage Dock (east roll-up door crate)' },
   ],
   interface: [
