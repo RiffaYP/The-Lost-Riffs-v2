@@ -67,7 +67,7 @@ export class PlayerController {
       this._stepTimer = 0.12
       return
     }
-    const sprinting = this.input.state.sprint && speed > CONFIG.movement.walkSpeed * 0.7
+    const sprinting = Boolean(this.input.state.sprint || this.input.state.touchSprint) && speed > CONFIG.movement.walkSpeed * 0.7
     this._stepTimer -= dt
     if (this._stepTimer <= 0) {
       this.onFootstep?.(sprinting)
@@ -531,7 +531,8 @@ export function createMouseLook(canvas, orbitCamera, isEnabled, onLockReleased) 
     usingPointerLock = false
   }
 
-  function onMouseDown(event) {
+  function onPointerDown(event) {
+    if (event.pointerType && event.pointerType !== 'mouse') return
     if (!isEnabled()) return
     if (event.button === 1 || event.button === 2) {
       releaseLock({ silent: true })
@@ -544,11 +545,18 @@ export function createMouseLook(canvas, orbitCamera, isEnabled, onLockReleased) 
     lastY = event.clientY
   }
 
-  function onMouseUp(event) {
+  function onPointerUp(event) {
+    if (event.pointerType && event.pointerType !== 'mouse') return
     if (event.button === 0) dragging = false
   }
 
-  function onMouseMove(event) {
+  function onPointerCancel(event) {
+    if (event.pointerType && event.pointerType !== 'mouse') return
+    dragging = false
+  }
+
+  function onPointerMove(event) {
+    if (event.pointerType && event.pointerType !== 'mouse') return
     if (!isEnabled()) return
     if (isLocked()) {
       const mx = event.movementX || 0
@@ -568,9 +576,10 @@ export function createMouseLook(canvas, orbitCamera, isEnabled, onLockReleased) 
     if (isEnabled()) event.preventDefault()
   }
 
-  canvas.addEventListener('mousedown', onMouseDown)
-  window.addEventListener('mouseup', onMouseUp)
-  window.addEventListener('mousemove', onMouseMove)
+  canvas.addEventListener('pointerdown', onPointerDown)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerCancel)
+  window.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('contextmenu', onContextMenu)
   document.addEventListener('pointerlockchange', onPointerLockChange)
   document.addEventListener('pointerlockerror', onPointerLockError)
@@ -579,9 +588,10 @@ export function createMouseLook(canvas, orbitCamera, isEnabled, onLockReleased) 
     isLocked,
     release: () => releaseLock({ silent: true }),
     dispose() {
-      canvas.removeEventListener('mousedown', onMouseDown)
-      window.removeEventListener('mouseup', onMouseUp)
-      window.removeEventListener('mousemove', onMouseMove)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerCancel)
+      window.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('contextmenu', onContextMenu)
       document.removeEventListener('pointerlockchange', onPointerLockChange)
       document.removeEventListener('pointerlockerror', onPointerLockError)

@@ -566,7 +566,7 @@ function main() {
     npcSystem.updateColliders(gearCount())
     controller.update(dt)
     const speed = Math.hypot(controller.velocity.x, controller.velocity.z)
-    const sprinting = input.state.sprint && speed > CONFIG.movement.walkSpeed * 0.5
+    const sprinting = Boolean(input.state.sprint || input.state.touchSprint) && speed > CONFIG.movement.walkSpeed * 0.5
     followCamera.setMovementFeel(speed, sprinting, controller.onGround)
     followCamera.update(dt)
 
