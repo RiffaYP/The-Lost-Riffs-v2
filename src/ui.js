@@ -610,6 +610,7 @@ export function createPauseMenu({
   loadBtn.addEventListener('click', () => fileInput.click())
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0]
+    fileInput.value = ''
     if (!file) return
     trackNameEl.textContent = 'Loading…'
     const res = await onCustomTrack?.(file)

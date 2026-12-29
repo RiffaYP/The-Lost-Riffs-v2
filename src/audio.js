@@ -132,10 +132,14 @@ export function createAudioSystem(camera, scene) {
       g.connect(sfxGain)
       src.start(0)
       if (maxDuration > 0) {
-        const now = ctx.currentTime
-        g.gain.setValueAtTime(gain, now + Math.max(0.05, maxDuration - 0.18))
-        g.gain.linearRampToValueAtTime(0.001, now + maxDuration)
-        src.stop(now + maxDuration + 0.02)
+        const playLen = buffer.duration / Math.max(0.1, rate)
+        const dur = Math.min(maxDuration, playLen)
+        if (dur > 0.06) {
+          const now = ctx.currentTime
+          g.gain.setValueAtTime(gain, now + Math.max(0.02, dur - 0.18))
+          g.gain.linearRampToValueAtTime(0.001, now + dur)
+          src.stop(now + dur + 0.02)
+        }
       }
     } catch {
       // Ignore playback race errors
@@ -239,7 +243,15 @@ export function createAudioSystem(camera, scene) {
         if (ctx.state === 'suspended') await ctx.resume()
         const arr = await file.arrayBuffer()
         const decoded = await ctx.decodeAudioData(arr)
-        if (musicSound.isPlaying) musicSound.stop()
+        if (musicSound.isPlaying || musicSound.source) {
+          try {
+            musicSound.stop()
+          } catch {
+            // Ignore if already stopped
+          }
+        }
+        musicSound.offset = 0
+        if (typeof musicSound._progress === 'number') musicSound._progress = 0
         musicSound.setBuffer(decoded)
         musicSound.setLoop(true)
         started = true
