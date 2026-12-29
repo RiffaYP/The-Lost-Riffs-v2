@@ -132,7 +132,7 @@ function main() {
     canvas: renderer.domElement,
     input,
     orbitCamera: followCamera,
-    isEnabled: () => gameState === 'playing',
+    isEnabled: () => gameState === 'playing' && !puzzles.isOpen(),
   })
   let touchEnabled = touchControls.isTouchDevice
 
@@ -146,7 +146,7 @@ function main() {
     controlsHint.setVisible(showHud)
     inventoryUI.setVisible(showHud)
     minimap.setVisible(showHud)
-    touchControls.setVisible(gameState === 'playing')
+    touchControls.setVisible(gameState === 'playing' && !puzzles.isOpen())
   }
 
   function applyQuality(q) {
@@ -193,6 +193,8 @@ function main() {
     gameState = 'playing'
     input.clearMovement()
     input.consumeJump()
+    input.consumeInteract()
+    input.consumePause()
     timerUI.render(timeRemaining)
     syncHudVisibility()
     timer.update(performance.now())
@@ -226,6 +228,15 @@ function main() {
     }
   }
 
+  function openPuzzle(openFn) {
+    input.clearMovement()
+    controller.velocity.set(0, 0, 0)
+    controller.jumpBufferTimer = 0
+    mouseLook?.release()
+    openFn()
+    syncHudVisibility()
+  }
+
   const puzzles = createPuzzles({
     onGuitarUnlock: () => {
       const g = items.find((i) => i.id === 'guitar')
@@ -238,6 +249,9 @@ function main() {
     onClose: () => {
       input.clearMovement()
       input.consumeInteract()
+      input.consumePause()
+      input.consumeJump()
+      syncHudVisibility()
     },
   })
 
@@ -247,6 +261,7 @@ function main() {
     records: savedRecords,
     onQualityChange: applyQuality,
     onStart: (opts = {}) => {
+      if (gameState !== 'menu') return
       shuffleGear = Boolean(opts.shuffleGear)
       riffDifficulty = opts.riffDifficulty === 'rockstar' ? 'rockstar' : 'normal'
       collectibles.applyLayout(shuffleGear)
@@ -343,6 +358,7 @@ function main() {
     if (gameState !== 'playing') return
     gameState = 'paused'
     input.clearMovement()
+    controller.velocity.set(0, 0, 0)
     audio.setPaused(true)
     mouseLook?.release()
     pauseMenu.show()
@@ -364,6 +380,7 @@ function main() {
     if (gameState === 'over') return
     gameState = 'over'
     input.clearMovement()
+    puzzles.close()
     audio.setPaused(true)
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
@@ -391,6 +408,7 @@ function main() {
     if (gameState === 'riff' || gameState === 'climax' || gameState === 'won') return
     gameState = 'riff'
     input.clearMovement()
+    puzzles.close()
     controller.velocity.set(0, 0, 0)
     interactionUI.hideDialogue()
     interactionUI.setPrompt(false)
@@ -465,8 +483,10 @@ function main() {
 
     if (gameState === 'playing') {
       // Keyboard camera look fallback
-      const yawInput = Number(input.state.cameraLeft) - Number(input.state.cameraRight)
-      if (yawInput !== 0) followCamera.addYaw(yawInput * CONFIG.camera.keyboardYawSpeed * dt)
+      if (!puzzles.isOpen()) {
+        const yawInput = Number(input.state.cameraLeft) - Number(input.state.cameraRight)
+        if (yawInput !== 0) followCamera.addYaw(yawInput * CONFIG.camera.keyboardYawSpeed * dt)
+      }
 
       simulate(dt, interactNow)
       timeRemaining = Math.max(0, timeRemaining - dt)
@@ -534,6 +554,12 @@ function main() {
       input.clearMovement()
       interactionUI.setPrompt(false)
       touchControls.setInteractHighlight(false)
+      followCamera.setMovementFeel(0, false, controller.onGround)
+      followCamera.update(dt)
+      if (playerAnimator) {
+        playerAnimator.update({ moving: false, sprinting: false, speed: 0, grounded: controller.onGround, justJumped: false })
+        playerAnimator.tick(dt)
+      }
       return
     }
 
@@ -615,14 +641,9 @@ function main() {
         interactionUI.hideDialogue()
         dialogueNpc = null
       } else if (nearLocked) {
-        input.clearMovement()
-        mouseLook?.release()
-        if (nearLocked.lockType === 'case') puzzles.openGuitarPadlock()
-        else puzzles.openFohSwitchboard()
+        openPuzzle(() => (nearLocked.lockType === 'case' ? puzzles.openGuitarPadlock() : puzzles.openFohSwitchboard()))
       } else if (nearSetlist) {
-        input.clearMovement()
-        mouseLook?.release()
-        puzzles.openSetlistClue()
+        openPuzzle(() => puzzles.openSetlistClue())
       } else if (activeNpc) {
         npcSystem.triggerTalk(activeNpc)
         const line = activeNpc.getDialogue(items)

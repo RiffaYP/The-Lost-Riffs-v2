@@ -21,10 +21,12 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
   let activeMode = null // 'setlist' | 'guitar' | 'foh' | null
   let entered = ''
   let switches = [true, true, true] // all ON initially
+  let unlocking = false
 
   function close() {
     if (!activeMode) return
     activeMode = null
+    unlocking = false
     backdrop.classList.add('hidden')
     backdrop.classList.remove('flex')
     window.removeEventListener('keydown', onKeyDown)
@@ -44,6 +46,7 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
   // --- 1. Setlist Clue Note ------------------------------------------------
   function openSetlistClue() {
     activeMode = 'setlist'
+    unlocking = false
     modal.innerHTML = `
       <div class="rounded-lg border border-[#b4956a] bg-[#e6d6ba] p-5 text-left text-[#1f1712] shadow-inner">
         <div class="mb-2 flex items-baseline justify-between border-b border-[#8c704c] pb-1.5">
@@ -101,6 +104,7 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
   }
 
   function handlePadKey(k) {
+    if (unlocking) return
     if (k === 'CLR') {
       entered = ''
       renderPadlock()
@@ -108,6 +112,7 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
     }
     if (k === 'OK') {
       if (entered === caseCode) {
+        unlocking = true
         close()
         onGuitarUnlock?.()
       } else {
@@ -120,6 +125,7 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
       entered += String(k)
       renderPadlock()
       if (entered.length === 3 && entered === caseCode) {
+        unlocking = true
         setTimeout(() => {
           if (activeMode === 'guitar') {
             close()
@@ -132,6 +138,7 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
 
   function openGuitarPadlock() {
     activeMode = 'guitar'
+    unlocking = false
     entered = ''
     renderPadlock()
     show()
@@ -170,10 +177,12 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
   }
 
   function flipSwitch(idx) {
+    if (unlocking) return
     if (idx < 0 || idx >= switches.length) return
     switches[idx] = !switches[idx]
     renderFoh()
     if (switches.every((on) => !on)) {
+      unlocking = true
       setTimeout(() => {
         if (activeMode === 'foh') {
           close()
@@ -185,6 +194,7 @@ export function createPuzzles({ onGuitarUnlock, onInterfaceUnlock, onClose }) {
 
   function openFohSwitchboard() {
     activeMode = 'foh'
+    unlocking = false
     switches = [true, true, true]
     renderFoh()
     show()
