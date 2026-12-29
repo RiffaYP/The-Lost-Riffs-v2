@@ -19,7 +19,12 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
 - **Equipped Back-Slung Guitar:** Picking up the **Guitar** collectible immediately mounts it diagonally across the player's back with a leather strap, then transitions smoothly to the front during the stage riff and climax.
 - **Compressed Real-Rigged NPCs:** **Emma** and **Jason** use compressed Mixamo-rigged FBX models with embedded 1024px WebP textures (`scripts/compress-fbx.py`), shrinking them from ~99 MB combined down to **~6.6 MB total** (`emma.fbx` 3.31 MB, `jason.fbx` 3.35 MB) — total model assets across player, NPCs, and clips are now **~11 MB**.
 - **Living Crowd & Stage Bandmates:** Animated **Drummer** and **Bassist** grooving on stage at ~118 BPM, **6 barricade fans** who bounce and raise their arms as energy climbs, plus **bar** and **main hall** patrons (`src/crowd.js`).
-- **Interactive Stage Mini-Riff:** Stepping onto the Main Stage with all 4 gear items launches an 8-note fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with spotlight flares, guitar strum recoil, camera punch, tumbling gig flyers, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
+- **Per-Gear Mini-Puzzles & Replayability:**
+  - **Guitar Hardcase Padlock:** Locked with a randomized 3-digit brass keypad code — read the **setlist note on the Green Room coffee table** (`E`) to find this run's code.
+  - **FOH Safe-Unplug Patchbay:** Flip all 3 console switches (`CH 1 GAIN`, `CH 2 GAIN`, `48V PHANTOM`) **OFF** before unplugging the Audio Interface.
+  - **Distortion Pedal:** Climbable flight-case jump challenge in the Storage Dock.
+  - **Shuffle Gear Mode:** Toggle `Shuffle` on the Start screen to randomize all 4 gear locations across 3 curated spots per item (Emma's hints update dynamically!).
+- **Interactive Stage Mini-Riff (`Normal` / `Rockstar`):** Stepping onto the Main Stage with all 4 gear items launches either an 8-note (`Normal`) or fast 14-note (`Rockstar`) fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with spotlight flares, guitar strum recoil, camera punch, tumbling gig flyers, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
 - **Real CC0 / Public Domain Audio Engine (`src/audio.js`):**
   - Zero synth beeps — all sound comes from real recorded CC0/PD files in `public/audio/` (see `public/audio/CREDITS.txt`).
   - **3D positional stage rock track** (`stage-rock.mp3`), subtle looping **indoor club ambience** (`club-ambience.ogg`), real **wood footsteps & landing thuds**, real **guitar chord strums** on gear pickups & Final Riff hits, and **crowd applause** during `SHOWTIME!`.
@@ -99,7 +104,8 @@ the-lost-riffs-v2/
     ├── player.js               # Rig retargeting, physics, camera & guitar mount
     ├── npc.js                  # Emma & Jason Mixamo-rigged NPC system
     ├── crowd.js                # Stage bandmates & reactive club patrons
-    ├── climax.js               # Interactive 8-note Stage Mini-Riff minigame
+    ├── climax.js               # Interactive Normal/Rockstar Stage Mini-Riff
+    ├── puzzles.js              # Setlist clue, Guitar padlock & FOH switchboard modals
     ├── audio.js                # 3D real-audio engine, volume mixer & custom track loader
     ├── postfx.js               # Warm subtle tungsten bloom pipeline
     ├── records.js              # Personal Best persistence & share text builder

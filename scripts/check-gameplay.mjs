@@ -6,7 +6,7 @@
 //   node scripts/check-gameplay.mjs
 import * as THREE from 'three'
 import { CONFIG } from '../src/config.js'
-import { COLLECTIBLE_DEFS, checkPickups } from '../src/collectibles.js'
+import { COLLECTIBLE_DEFS, ALT_LOCATIONS, checkPickups } from '../src/collectibles.js'
 import { createNPCs } from '../src/npc.js'
 
 const assert = (cond, msg) => {
@@ -40,12 +40,33 @@ assert(floorPedalCheck.length === 0, 'pedal should NOT be picked up from floor y
 const topPedalCheck = checkPickups([pedal], new THREE.Vector3(pedal.position.x, 1.3, pedal.position.z))
 assert(topPedalCheck.length === 1 && topPedalCheck[0].id === 'pedal', 'pedal SHOULD be picked up from y = 1.3')
 
-// 4. Floor collectibles MUST be reachable from floor (y = 0)
+// 4. Floor collectibles MUST be reachable from floor (y = 0) when unlocked
 for (const id of ['guitar', 'interface', 'phone']) {
   const item = items.find((i) => i.id === id)
   assert(!!item, `missing ${id} collectible def`)
-  const hit = checkPickups([item], new THREE.Vector3(item.position.x, 0, item.position.z))
-  assert(hit.length === 1 && hit[0].id === id, `${id} should be reachable from floor y = 0`)
+  const hit = checkPickups([{ ...item, locked: false }], new THREE.Vector3(item.position.x, 0, item.position.z))
+  assert(hit.length === 1 && hit[0].id === id, `${id} should be reachable from floor y = 0 when unlocked`)
+}
+
+// 4b. Locked items must be skipped by checkPickups until unlocked
+const lockedGuitar = { ...items.find((i) => i.id === 'guitar'), locked: true }
+assert(
+  checkPickups([lockedGuitar], new THREE.Vector3(lockedGuitar.position.x, 0, lockedGuitar.position.z)).length === 0,
+  'locked guitar should NOT be auto-picked up before unlocking',
+)
+assert(
+  checkPickups([{ ...lockedGuitar, locked: false }], new THREE.Vector3(lockedGuitar.position.x, 0, lockedGuitar.position.z)).length === 1,
+  'unlocked guitar SHOULD be picked up',
+)
+
+// 4c. Shuffle Gear ALT_LOCATIONS must define 3 valid unobstructed spots per item
+for (const id of ['guitar', 'pedal', 'interface', 'phone']) {
+  const spots = ALT_LOCATIONS[id]
+  assert(Array.isArray(spots) && spots.length === 3, `expected 3 ALT_LOCATIONS for ${id}`)
+  for (const s of spots) {
+    assert(s.position && Number.isFinite(s.position.x) && Number.isFinite(s.position.y) && Number.isFinite(s.position.z), `invalid spot pos for ${id}`)
+    assert(typeof s.ringY === 'number' && typeof s.zoneHint === 'string' && s.zoneHint.length > 0, `invalid spot metadata for ${id}`)
+  }
 }
 
 // 5. Stage gate barrier anti-vault check (mock minimal scene + FBXLoader stubs)
