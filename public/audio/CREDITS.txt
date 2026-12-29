@@ -1,0 +1,36 @@
+The Lost Riffs v2 — Audio Credits & Customization
+==================================================
+
+All bundled audio files are CC0 / Public Domain (free to use, modify, and share):
+
+1. stage-rock.mp3
+   - Title: "Race of the Wasp" (OpenGameArt.org — CC0 / Public Domain)
+   - Source: https://opengameart.org/content/race-of-the-wasp
+   - Role: 3D positional stage rock track anchored to Main Stage speakers.
+
+2. club-ambience.ogg
+   - Title: "Restaurant ambience.ogg" (Wikimedia Commons — Public Domain)
+   - Source: https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg
+   - Role: Subtle indoor crowd chatter & room ambience loop.
+
+3. crowd-applause.mp3
+   - Title: "Applause in a large hall or church" (OpenGameArt.org — CC0)
+   - Source: https://opengameart.org/content/applause-in-a-large-hall-or-church
+   - Role: Recorded applause played during the SHOWTIME! stage climax.
+
+4. guitar-pickup.mp3
+   - Title: "Guitar" (OpenGameArt.org — CC0)
+   - Source: https://opengameart.org/content/guitar-0
+   - Role: Natural recorded guitar chord strum for gear pickups & Final Riff hits.
+
+5. step-wood-1.ogg / step-wood-2.ogg / step-wood-3.ogg
+   - Title: "Different steps on wood, stone, leaves, gravel and mud" (OpenGameArt.org — CC0)
+   - Source: https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+   - Role: Natural wooden floorboard footsteps and landing thuds.
+
+Replacing Audio With Your Own Files
+-----------------------------------
+- Quick runtime test: open Pause -> Audio Mixer -> "Load Custom Stage Song"
+  to play any local .mp3/.ogg/.wav file right from the Main Stage speakers.
+- Permanent swap: replace any file in public/audio/ keeping the same filename
+  (or update the URLs in src/config.js under CONFIG.audio).
