@@ -20,6 +20,10 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
 - **Compressed Real-Rigged NPCs:** **Emma** and **Jason** use compressed Mixamo-rigged FBX models with embedded 1024px WebP textures (`scripts/compress-fbx.py`), shrinking them from ~99 MB combined down to **~6.6 MB total** (`emma.fbx` 3.31 MB, `jason.fbx` 3.35 MB) — total model assets across player, NPCs, and clips are now **~11 MB**.
 - **Living Crowd & Stage Bandmates:** Animated **Drummer** and **Bassist** grooving on stage at ~118 BPM, **6 barricade fans** who bounce and raise their arms as energy climbs, plus **bar** and **main hall** patrons (`src/crowd.js`).
 - **Interactive Stage Mini-Riff:** Stepping onto the Main Stage with all 4 gear items launches an 8-note fretboard encore (`A / S / D / F`, clickable lanes, or `Space`) with spotlight flares, guitar strum recoil, camera punch, tumbling gig flyers, and showtime rating (`LEGENDARY SET!`, `CROWD FAVORITE!`, `SOLID GIG!`, or `ENCORE READY!`).
+- **Real CC0 / Public Domain Audio Engine (`src/audio.js`):**
+  - Zero synth beeps — all sound comes from real recorded CC0/PD files in `public/audio/` (see `public/audio/CREDITS.txt`).
+  - **3D positional stage rock track** (`stage-rock.mp3`), subtle looping **indoor club ambience** (`club-ambience.ogg`), real **wood footsteps & landing thuds**, real **guitar chord strums** on gear pickups & Final Riff hits, and **crowd applause** during `SHOWTIME!`.
+  - **Audio Mixer** in the Pause menu with persistent **Music / Ambience / SFX** volume sliders, **Mute All** (`M`), and **Load Custom Stage Song** to drop in any local `.mp3`/`.ogg`/`.wav` file live.
 - **Share-Ready Polish:**
   - **Warm subtle tungsten bloom** (`src/postfx.js`), **3.4s intro camera fly-through** with letterbox overlay, and **stage rock-out animation**.
   - **Personal Best records** (`localStorage` best clear time & riff rating) + **Copy Result** share button on the victory screen (`src/records.js`).
@@ -40,6 +44,7 @@ Built with warm tungsten lighting, weathered brick, scuffed timber floors, dusty
 | Talk / Close Dialogue | `E` |
 | Camera Look | `Mouse` (pointer lock or drag) / `←` `→` |
 | Toggle Controls Hint | `H` |
+| Mute / Unmute Audio | `M` |
 | Pause / Resume | `Esc` / `P` (or top-right `II` button) |
 | Final Riff (on stage) | `A` `S` `D` `F` (or tap/click lane / `Space` auto-lane) |
 | Skip Final Riff | `Enter` |
@@ -72,6 +77,7 @@ the-lost-riffs-v2/
 ├── public/
 │   ├── favicon.svg
 │   ├── og-preview.png          # 1200x630 social share preview card
+│   ├── audio/                  # CC0/PD rock track, ambience, applause, guitar & wood steps
 │   └── models/
 │       ├── male_character_rigged.fbx
 │       ├── Idle.fbx / Walking_male.fbx / Run.fbx / Jumping.fbx
@@ -94,6 +100,10 @@ the-lost-riffs-v2/
     ├── npc.js                  # Emma & Jason Mixamo-rigged NPC system
     ├── crowd.js                # Stage bandmates & reactive club patrons
     ├── climax.js               # Interactive 8-note Stage Mini-Riff minigame
+    ├── audio.js                # 3D real-audio engine, volume mixer & custom track loader
+    ├── postfx.js               # Warm subtle tungsten bloom pipeline
+    ├── records.js              # Personal Best persistence & share text builder
+    ├── touch.js                # Mobile virtual joystick, look drag & action buttons
     ├── ui.js                   # Vintage club HUD, minimap, vignette & menus
     └── style.css               # Tailwind import, panel styling & animations
 ```
