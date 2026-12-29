@@ -23,16 +23,17 @@ export const NPC_DEFS = [
         return "You've got everything! Go talk to Jason by the stage gate — he'll drop the velvet rope. Tear it up out there!"
       }
       const next = missing[0]
+      const hint = next.zoneHint ?? 'somewhere in the club'
+      if (next.id === 'guitar' && next.locked) {
+        return `Still missing ${missing.length} piece(s). Your Guitar is locked in its case at ${hint} — check the setlist note on the Green Room coffee table for the 3-digit code!`
+      }
+      if (next.id === 'interface' && next.locked) {
+        return `Still missing ${missing.length} piece(s). Your Audio Interface is patched in at ${hint} — flip all 3 switches OFF on the patchbay to safely unplug it.`
+      }
       if (next.id === 'pedal') {
-        return `Still missing ${missing.length} piece(s). Your Distortion Pedal is sitting on top of the tall flight cases in the Storage Dock — hop up the wooden crate next to it.`
+        return `Still missing ${missing.length} piece(s). Your Distortion Pedal is sitting at ${hint} — hop up the wooden crate next to it.`
       }
-      if (next.id === 'interface') {
-        return `Still missing ${missing.length} piece(s). Check right next to the FOH Sound Desk in the middle of the Main Hall for your Audio Interface.`
-      }
-      if (next.id === 'phone') {
-        return `Still missing ${missing.length} piece(s). I think someone spotted your Smartphone glowing on the small side table by the Dive Bar.`
-      }
-      return `Still missing ${missing.length} piece(s). Pretty sure your Guitar is tucked in the corner of the Green Room behind the sofa.`
+      return `Still missing ${missing.length} piece(s). Try checking ${hint} for your ${next.label}.`
     },
   },
   {

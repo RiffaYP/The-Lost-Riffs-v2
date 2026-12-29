@@ -5,38 +5,70 @@ import { createPhoneScreenTexture } from './textures.js'
 // ---------------------------------------------------------------------------
 // Detailed multi-part 3D gear collectibles (warm amber highlights, no neon)
 // ---------------------------------------------------------------------------
+// Curated unobstructed spots per gear (index 0 = Classic, 1-2 = Shuffle alternates)
+export const ALT_LOCATIONS = {
+  guitar: [
+    { position: new THREE.Vector3(19.2, 0.95, 7.6), ringY: 0.03, zoneHint: 'Green Room (behind the sofa)' },
+    { position: new THREE.Vector3(14.2, 0.95, 9.8), ringY: 0.03, zoneHint: 'Green Room (near the vanity mirror)' },
+    { position: new THREE.Vector3(18.6, 0.95, -4.6), ringY: 0.03, zoneHint: 'Green Room (south corner)' },
+  ],
+  pedal: [
+    { position: new THREE.Vector3(-6.5, 2.05, -15.0), ringY: 1.32, zoneHint: 'Storage Dock (on tall flight cases)' },
+    { position: new THREE.Vector3(-14.5, 1.85, -15.8), ringY: 1.12, zoneHint: 'Storage Dock (west flight-case stack)' },
+    { position: new THREE.Vector3(16.2, 1.95, -14.5), ringY: 1.22, zoneHint: 'Storage Dock (east roll-up door crate)' },
+  ],
+  interface: [
+    { position: new THREE.Vector3(2.9, 0.92, -5.5), ringY: 0.03, zoneHint: 'FOH Sound Desk (Main Hall)' },
+    { position: new THREE.Vector3(-3.2, 0.92, -5.5), ringY: 0.03, zoneHint: 'FOH Sound Desk west side (Main Hall)' },
+    { position: new THREE.Vector3(8.6, 0.92, -0.5), ringY: 0.03, zoneHint: 'Main Hall (east side near Backstage)' },
+  ],
+  phone: [
+    { position: new THREE.Vector3(-16.5, 1.55, -5.0), ringY: 0.8, zoneHint: 'Dive Bar side table' },
+    { position: new THREE.Vector3(-16.5, 0.95, 10.6), ringY: 0.03, zoneHint: 'Merch corner (behind the table)' },
+    { position: new THREE.Vector3(14.2, 0.95, -5.2), ringY: 0.03, zoneHint: 'Green Room (south wall)' },
+  ],
+}
+
 export const COLLECTIBLE_DEFS = [
   {
     id: 'guitar',
     label: 'Guitar',
     shortLabel: 'Guitar',
-    zoneHint: 'Green Room',
+    zoneHint: ALT_LOCATIONS.guitar[0].zoneHint,
     color: 0xe8a44a,
-    position: new THREE.Vector3(19.2, 0.95, 7.6),
+    position: ALT_LOCATIONS.guitar[0].position.clone(),
+    lockType: 'case',
+    locked: true,
   },
   {
     id: 'pedal',
     label: 'Distortion Pedal',
     shortLabel: 'Pedal',
-    zoneHint: 'Storage Dock (on flight cases)',
+    zoneHint: ALT_LOCATIONS.pedal[0].zoneHint,
     color: 0xc84a36,
-    position: new THREE.Vector3(-6.5, 2.05, -15.0),
+    position: ALT_LOCATIONS.pedal[0].position.clone(),
+    lockType: null,
+    locked: false,
   },
   {
     id: 'interface',
     label: 'Audio Interface',
     shortLabel: 'Interface',
-    zoneHint: 'FOH Sound Desk',
+    zoneHint: ALT_LOCATIONS.interface[0].zoneHint,
     color: 0xd4b06a,
-    position: new THREE.Vector3(2.9, 0.92, -5.5),
+    position: ALT_LOCATIONS.interface[0].position.clone(),
+    lockType: 'foh',
+    locked: true,
   },
   {
     id: 'phone',
     label: 'Smartphone',
     shortLabel: 'Phone',
-    zoneHint: 'Dive Bar Side Table',
+    zoneHint: ALT_LOCATIONS.phone[0].zoneHint,
     color: 0xf0cfa0,
-    position: new THREE.Vector3(-16.5, 1.55, -5.0),
+    position: ALT_LOCATIONS.phone[0].position.clone(),
+    lockType: null,
+    locked: false,
   },
 ]
 
@@ -227,14 +259,15 @@ export function createCollectibles(scene) {
     mesh.position.copy(def.position)
     scene.add(mesh)
 
-    // Subtle rotating amber ring on the support surface underneath
-    const ringY = def.id === 'pedal' ? 1.32 : def.id === 'phone' ? 0.8 : 0.03
+    const initialLoc = ALT_LOCATIONS[def.id]?.[0]
+    const ringY = initialLoc ? initialLoc.ringY : 0.03
+    const ringColor = def.locked ? 0xc24234 : def.color
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.5, 0.62, 24),
+      new THREE.RingGeometry(0.5, 0.64, 24),
       new THREE.MeshBasicMaterial({
-        color: def.color,
+        color: ringColor,
         transparent: true,
-        opacity: 0.45,
+        opacity: def.locked ? 0.62 : 0.45,
         side: THREE.DoubleSide,
       }),
     )
@@ -244,22 +277,63 @@ export function createCollectibles(scene) {
 
     return {
       ...def,
+      position: def.position.clone(),
       mesh,
       ring,
       baseY: def.position.y,
       phase: Math.random() * Math.PI * 2,
       collected: false,
+      locked: Boolean(def.locked),
+      lockType: def.lockType ?? null,
     }
   })
 
+  function applyLayout(shuffled = false) {
+    for (const item of items) {
+      const spots = ALT_LOCATIONS[item.id]
+      if (!spots || spots.length === 0) continue
+      const idx = shuffled ? Math.floor(Math.random() * spots.length) : 0
+      const spot = spots[idx]
+      item.position.copy(spot.position)
+      item.baseY = spot.position.y
+      item.zoneHint = spot.zoneHint
+      item.mesh.position.copy(spot.position)
+      item.ring.position.set(spot.position.x, spot.ringY, spot.position.z)
+    }
+  }
+
+  function getNearestLocked(playerPos, maxDist = 2.4) {
+    const rSq = maxDist * maxDist
+    let best = null
+    let bestSq = rSq
+    for (const item of items) {
+      if (item.collected || !item.locked) continue
+      const dx = item.mesh.position.x - playerPos.x
+      const dz = item.mesh.position.z - playerPos.z
+      const dy = Math.abs(item.mesh.position.y - (playerPos.y + 0.9))
+      if (dy > 1.2) continue
+      const dSq = dx * dx + dz * dz
+      if (dSq <= bestSq) {
+        bestSq = dSq
+        best = item
+      }
+    }
+    return best
+  }
+
   return {
     items,
+    applyLayout,
+    getNearestLocked,
     animate(elapsed, dt) {
       for (const item of items) {
         if (item.collected) continue
         item.mesh.rotation.y += cfg.spinSpeed * dt
         item.mesh.position.y = item.baseY + Math.sin(elapsed * cfg.bobSpeed + item.phase) * cfg.bobAmplitude
-        const s = 0.94 + Math.sin(elapsed * 2.8 + item.phase) * 0.08
+        if (item.id === 'phone') {
+          item.mesh.rotation.z = Math.sin(elapsed * 4.2) * 0.08
+        }
+        const s = (item.locked ? 0.98 : 0.94) + Math.sin(elapsed * (item.locked ? 4.2 : 2.8) + item.phase) * 0.09
         item.ring.scale.set(s, s, 1)
       }
     },
@@ -284,7 +358,7 @@ export function checkPickups(items, playerPosition) {
   const hTol = CONFIG.collectibles.pickupHeightTolerance
 
   for (const item of items) {
-    if (item.collected) continue
+    if (item.collected || item.locked) continue
     const dx = item.mesh.position.x - playerPosition.x
     const dz = item.mesh.position.z - playerPosition.z
     const dy = Math.abs(item.mesh.position.y - (playerPosition.y + 0.9))
