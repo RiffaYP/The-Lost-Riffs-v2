@@ -213,7 +213,11 @@ export function createRiffMinigame({ onHit, onMiss, onFinish }) {
 
     if (feedbackTimer > 0) {
       feedbackTimer -= dt
-      if (feedbackTimer <= 0) setFeedback('HIT A / S / D / F (or Space)', '#b8a790')
+      if (feedbackTimer <= 0) {
+        feedbackTimer = 0
+        feedbackEl.textContent = 'HIT A / S / D / F (or Space)'
+        feedbackEl.style.color = '#b8a790'
+      }
     }
 
     const hitLineY = 84

@@ -7,12 +7,12 @@ import { formatTime } from './utils.js'
 // Palette: warm charcoal, aged cream, burnt amber, deep crimson — zero neon.
 // ---------------------------------------------------------------------------
 const OVERLAY_BASE =
-  'club-grain fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#100b08]/84 backdrop-blur-sm text-center transition-opacity duration-200'
+  'club-grain fixed inset-0 z-50 flex flex-col items-center overflow-y-auto py-6 bg-[#100b08]/84 backdrop-blur-sm text-center transition-opacity duration-200'
 
 /** Top-left Zone badge + live objective line. */
 export function createZoneHud() {
   const el = document.createElement('div')
-  el.className = 'club-panel fixed top-3 left-3 z-20 rounded-lg px-4 py-2.5 text-left max-w-[260px]'
+  el.className = 'club-panel fixed top-3 left-3 z-20 rounded-lg px-2.5 sm:px-4 py-1.5 sm:py-2.5 text-left max-w-[144px] sm:max-w-[260px]'
   el.innerHTML = `
     <div data-zone class="text-[11px] font-bold tracking-[0.2em] text-[#e8a94c] uppercase">GREEN ROOM</div>
     <div data-objective class="mt-0.5 text-xs leading-snug text-[#efe4cf]">Find all 4 pieces of lost gear</div>
@@ -46,7 +46,7 @@ export function createTimerUI() {
   const el = document.createElement('div')
   el.dataset.timer = ''
   el.className =
-    'club-panel fixed top-3 left-1/2 z-20 -translate-x-1/2 rounded-lg px-5 py-1.5 font-mono text-2xl font-bold tabular-nums tracking-wider text-[#f4ead8]'
+    'club-panel fixed top-3 left-1/2 z-20 -translate-x-1/2 rounded-lg px-3 sm:px-5 py-1.5 font-mono text-lg sm:text-2xl font-bold tabular-nums tracking-wider text-[#f4ead8]'
   document.body.appendChild(el)
 
   let lastSecs = -1
@@ -79,7 +79,6 @@ export function createControlsHint({ initialMuted = false } = {}) {
   const muteBtn = document.createElement('button')
   muteBtn.className =
     'club-panel cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#e8d9c0] hover:border-[#e8a94c]'
-  muteBtn.textContent = initialMuted ? 'SOUND: OFF (M)' : 'SOUND: ON (M)'
   statusRow.appendChild(muteBtn)
 
   const toggleBtn = document.createElement('button')
@@ -112,6 +111,18 @@ export function createControlsHint({ initialMuted = false } = {}) {
   document.body.appendChild(wrap)
 
   let visible = true
+  let isTouchMode = false
+  let isMuted = Boolean(initialMuted)
+
+  function updateMuteButton() {
+    muteBtn.textContent = isMuted
+      ? (isTouchMode ? 'SOUND: OFF' : 'SOUND: OFF (M)')
+      : (isTouchMode ? 'SOUND: ON' : 'SOUND: ON (M)')
+    muteBtn.classList.toggle('text-[#c25444]', isMuted)
+    muteBtn.classList.toggle('text-[#e8d9c0]', !isMuted)
+  }
+  updateMuteButton()
+
   function setVisible(v) {
     visible = v
     panel.classList.toggle('hidden', !visible)
@@ -134,13 +145,14 @@ export function createControlsHint({ initialMuted = false } = {}) {
       wrap.classList.toggle('hidden', !v)
     },
     setTouchLayout(isTouch) {
-      toggleBtn.classList.toggle('hidden', isTouch)
-      if (isTouch) setVisible(false)
+      isTouchMode = Boolean(isTouch)
+      toggleBtn.classList.toggle('hidden', isTouchMode)
+      if (isTouchMode) setVisible(false)
+      updateMuteButton()
     },
     setMuted(m) {
-      muteBtn.textContent = m ? 'SOUND: OFF (M)' : 'SOUND: ON (M)'
-      muteBtn.classList.toggle('text-[#c25444]', m)
-      muteBtn.classList.toggle('text-[#e8d9c0]', !m)
+      isMuted = Boolean(m)
+      updateMuteButton()
     },
   }
 }
@@ -391,7 +403,7 @@ export function createStartScreen({ initialQuality = 'high', records = null, onQ
     ? `Personal Best · ${formatTime(records.bestElapsedSec)} · ${records.bestRating ?? 'CLEARED'}`
     : ''
   el.innerHTML = `
-    <div class="relative z-10 flex flex-col items-center px-6">
+    <div class="relative z-10 my-auto flex flex-col items-center px-6">
       <p class="mb-2 font-mono text-[11px] font-bold uppercase tracking-[0.35em] text-[#e8a94c]">
         The Basement Livehouse · Doors Open
       </p>
@@ -501,6 +513,7 @@ export function createStartScreen({ initialQuality = 'high', records = null, onQ
     },
     setQualityActive,
     hide() {
+      startBtn.blur?.()
       el.classList.add('opacity-0', 'pointer-events-none')
       setTimeout(() => el.classList.add('hidden'), 220)
     },
@@ -524,7 +537,7 @@ export function createPauseMenu({
   el.className = `${OVERLAY_BASE} hidden`
   const pct = (v) => `${Math.round(v * 100)}%`
   el.innerHTML = `
-    <div class="relative z-10 flex flex-col items-center px-4">
+    <div class="relative z-10 my-auto flex flex-col items-center px-4">
       <h2 class="club-display mb-5 text-4xl font-black text-[#f6ead4]">PAUSED</h2>
       <div class="mb-4 flex items-center gap-2 rounded-full border border-[#59432d] bg-[#1a130e] p-1">
         ${['low', 'medium', 'high']
@@ -620,6 +633,14 @@ export function createPauseMenu({
   el.querySelector('[data-restart]').addEventListener('click', onRestart)
   touchBtn.addEventListener('click', () => onTouchToggle?.())
 
+  function applyMutedStyle(m) {
+    const muted = Boolean(m)
+    muteBtn.textContent = muted ? 'UNMUTE' : 'MUTE ALL'
+    muteBtn.classList.toggle('border-[#c24234]', muted)
+    muteBtn.classList.toggle('text-[#e05b4a]', muted)
+  }
+  applyMutedStyle(initialAudio.muted)
+
   return {
     show: () => el.classList.remove('hidden'),
     hide: () => el.classList.add('hidden'),
@@ -627,11 +648,7 @@ export function createPauseMenu({
     setTouchEnabled(on) {
       touchBtn.textContent = on ? 'Touch Controls: ON' : 'Touch Controls: OFF'
     },
-    setMuted(m) {
-      muteBtn.textContent = m ? 'UNMUTE' : 'MUTE ALL'
-      muteBtn.classList.toggle('border-[#c24234]', m)
-      muteBtn.classList.toggle('text-[#e05b4a]', m)
-    },
+    setMuted: applyMutedStyle,
   }
 }
 
@@ -688,7 +705,7 @@ export function createWinScreen({ onRestart, onCopyResult }) {
   const el = document.createElement('div')
   el.className = `${OVERLAY_BASE} hidden`
   el.innerHTML = `
-    <div class="relative z-10 flex flex-col items-center px-6">
+    <div class="relative z-10 my-auto flex flex-col items-center px-6">
       <p class="mb-2 font-mono text-xs font-bold uppercase tracking-[0.3em] text-[#e8a94c]">The Basement Crowd Goes Wild</p>
       <h2 class="club-display mb-3 text-5xl font-black text-[#ffe0a8] sm:text-6xl">SHOWTIME!</h2>
       <div class="mb-4 flex flex-wrap items-center justify-center gap-2">
@@ -763,7 +780,7 @@ export function createGameOverScreen({ onRestart }) {
   const el = document.createElement('div')
   el.className = `${OVERLAY_BASE} hidden`
   el.innerHTML = `
-    <div class="relative z-10 flex flex-col items-center px-6">
+    <div class="relative z-10 my-auto flex flex-col items-center px-6">
       <h2 class="club-display mb-2 text-5xl font-black text-[#c24234] sm:text-6xl">GAME OVER</h2>
       <p class="mb-8 text-base font-semibold text-[#dfd1ba]">Missed the gig — the crowd went home.</p>
       <button data-restart class="cursor-pointer rounded-full bg-[#e8a94c] px-10 py-3.5 text-sm font-black uppercase tracking-[0.2em] text-[#140e0a] hover:bg-[#ffd080]">Try Again</button>
