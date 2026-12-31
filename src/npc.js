@@ -17,9 +17,12 @@ export const NPC_DEFS = [
     position: new THREE.Vector3(-15.8, 0, 4.9),
     facing: Math.PI * 0.65,
     blocksPlayer: true,
-    getDialogue: (items) => {
+    getDialogue: (items, { jasonSteppedAside = false } = {}) => {
       const missing = items.filter((i) => !i.collected)
       if (missing.length === 0) {
+        if (jasonSteppedAside) {
+          return 'Jason dropped the rope — the stage is all yours! Go tear it up out there!'
+        }
         return "You've got everything! Go talk to Jason by the stage gate — he'll drop the velvet rope. Tear it up out there!"
       }
       const next = missing[0]
@@ -42,7 +45,7 @@ export const NPC_DEFS = [
     role: 'Stage Bouncer',
     position: new THREE.Vector3(0, 0, 7.1),
     facing: Math.PI, // Faces -Z toward Main Hall
-    blocksPlayer: (gearCount, total) => gearCount < total,
+    blocksPlayer: true,
     getDialogue: (items) => {
       const found = items.filter((i) => i.collected).length
       if (found >= items.length) {

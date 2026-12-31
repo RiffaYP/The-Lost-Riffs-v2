@@ -257,7 +257,7 @@ export function createCrowd(scene, qualityKey = 'high') {
       ...spec,
       rig,
       phase: idx * 0.93,
-      collidable: spec.type === 'barricade' || spec.type === 'hall',
+      collidable: true,
       radius: 0.44,
     }
   })
