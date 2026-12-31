@@ -120,6 +120,7 @@ function main() {
   let riffDifficulty = 'normal'
   let savedRecords = loadRecords()
   let hasGuitar = false
+  let pausedAtMs = 0
   let equippedGuitar = null
   let stagePerformance = null
   let mouseLook = null
@@ -357,6 +358,8 @@ function main() {
   function pause() {
     if (gameState !== 'playing') return
     gameState = 'paused'
+    pausedAtMs = performance.now()
+    input.consumePause()
     input.clearMovement()
     controller.velocity.set(0, 0, 0)
     audio.setPaused(true)
@@ -472,7 +475,7 @@ function main() {
         dialogueNpc = null
       } else if (gameState === 'playing') {
         pause()
-      } else if (gameState === 'paused') {
+      } else if (gameState === 'paused' && performance.now() - pausedAtMs > 180) {
         resume()
       }
     }
@@ -646,7 +649,8 @@ function main() {
         openPuzzle(() => puzzles.openSetlistClue())
       } else if (activeNpc) {
         npcSystem.triggerTalk(activeNpc)
-        const line = activeNpc.getDialogue(items)
+        const jasonSteppedAside = Boolean(npcSystem.npcs.find((n) => n.id === 'jason')?.hasSteppedAside)
+        const line = activeNpc.getDialogue(items, { jasonSteppedAside })
         interactionUI.showDialogue(activeNpc.name, activeNpc.role, line)
         dialogueNpc = activeNpc
 

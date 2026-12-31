@@ -130,13 +130,22 @@ export function createControlsHint({ initialMuted = false } = {}) {
 
   return {
     onMuteClick(fn) {
-      muteBtn.addEventListener('click', fn)
+      muteBtn.addEventListener('click', (e) => {
+        muteBtn.blur()
+        fn?.(e)
+      })
     },
     onToggleClick(fn) {
-      toggleBtn.addEventListener('click', fn)
+      toggleBtn.addEventListener('click', (e) => {
+        toggleBtn.blur()
+        fn?.(e)
+      })
     },
     onPauseClick(fn) {
-      pauseBtn.addEventListener('click', fn)
+      pauseBtn.addEventListener('click', (e) => {
+        pauseBtn.blur()
+        fn?.(e)
+      })
     },
     toggle() {
       setVisible(!visible)

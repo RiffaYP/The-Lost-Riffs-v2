@@ -5,9 +5,10 @@
 //
 //   node scripts/check-gameplay.mjs
 import * as THREE from 'three'
-import { CONFIG } from '../src/config.js'
+import { CONFIG, isOnStageDeck } from '../src/config.js'
 import { COLLECTIBLE_DEFS, ALT_LOCATIONS, checkPickups } from '../src/collectibles.js'
 import { createNPCs } from '../src/npc.js'
+import { createBoundaries } from '../src/boundaries.js'
 
 const assert = (cond, msg) => {
   if (!cond) {
@@ -102,8 +103,17 @@ for (const id of ['guitar', 'pedal', 'interface', 'phone']) {
   })
 }
 
-// 5. Stage gate barrier anti-vault check (mock minimal scene + FBXLoader stubs)
-globalThis.window = globalThis
+// 5. Stage gate barrier anti-vault & full world flank bypass check
+const fakeCtx = new Proxy(
+  {},
+  {
+    get: (_t, p) => {
+      if (p === 'createLinearGradient' || p === 'createRadialGradient') return () => ({ addColorStop() {} })
+      return () => {}
+    },
+  },
+)
+globalThis.window = { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {} }
 globalThis.self = globalThis
 class FakeImage {
   constructor() { this.style = {} }
@@ -113,17 +123,72 @@ class FakeImage {
 globalThis.Image = FakeImage
 globalThis.document = {
   createElementNS: () => new FakeImage(),
-  createElement: () => new FakeImage(),
+  createElement: () => ({ width: 512, height: 512, style: {}, getContext: () => fakeCtx, addEventListener() {}, removeEventListener() {} }),
 }
 globalThis.Request = class { constructor(url) { this.url = url } }
 globalThis.fetch = () => new Promise(() => {}) // prevent Node fetch on relative 'models/*.fbx'
+
+const { createWorld } = await import('../src/world.js')
 const mockScene = new THREE.Scene()
+const world = createWorld(mockScene, 'high')
 const npcSystem = createNPCs(mockScene, items.length)
 assert(
   npcSystem.gateBox.maxY >= 3.5,
   `gateBox.maxY too low (${npcSystem.gateBox.maxY}); player could vault-jump over it`,
 )
 
+// Every solid collider must have non-negative minY and valid extents
+for (const b of world.solidBoxes) {
+  assert(b.minY >= -0.01, `solidBox ${b.label} has negative minY=${b.minY}`)
+  assert(b.maxY > b.minY && b.maxX > b.minX && b.maxZ > b.minZ, `solidBox ${b.label} has invalid extents`)
+}
+
+// Jason must stay solid at 4/4 gear until he steps aside
+const jason = npcSystem.npcs.find((n) => n.id === 'jason')
+assert(!!jason, 'missing Jason NPC')
+npcSystem.updateColliders(items.length)
+assert(jason.isBlocking === true, 'Jason should remain blocking at 4/4 gear before stepping aside')
+
+const bounds = createBoundaries({
+  wallBoxes: world.wallBoxes,
+  solidBoxes: world.solidBoxes,
+  ramps: world.ramps,
+})
+bounds.addDynamicBox(npcSystem.gateBox)
+
+function walkPath(points) {
+  const pos = new THREE.Vector3(points[0][0], 0, points[0][1])
+  for (let i = 1; i < points.length; i++) {
+    const tgt = new THREE.Vector3(points[i][0], 0, points[i][1])
+    for (let s = 0; s < 140; s++) {
+      const dir = tgt.clone().sub(pos)
+      dir.y = 0
+      if (dir.length() < 0.08) break
+      dir.normalize().multiplyScalar(0.15)
+      pos.x += dir.x
+      pos.z += dir.z
+      bounds.resolve(pos, CONFIG.player.radius)
+      pos.y = bounds.getSupportHeight(pos, CONFIG.player.radius, pos.y)
+    }
+  }
+  return pos
+}
+
+const westEnd = walkPath([[-12, 0], [-12, 12], [-6, 12]])
+assert(!isOnStageDeck(westEnd), `west stage flank bypass succeeded at (${westEnd.x.toFixed(2)}, ${westEnd.z.toFixed(2)})`)
+
+const eastEnd = walkPath([[14, 6], [12, 8.4], [9, 8.4], [9, 12], [6, 12]])
+assert(!isOnStageDeck(eastEnd), `east stage flank bypass succeeded at (${eastEnd.x.toFixed(2)}, ${eastEnd.z.toFixed(2)})`)
+
+const frontBlocked = walkPath([[0, 4], [0, 12]])
+assert(!isOnStageDeck(frontBlocked), `front stage gate bypass succeeded while locked at (${frontBlocked.x.toFixed(2)}, ${frontBlocked.z.toFixed(2)})`)
+
+npcSystem.stepAside(jason, 3.55)
+assert(jason.isBlocking === false && npcSystem.gateBox.active === false, 'Jason/gate should open after stepAside()')
+
+const frontOpen = walkPath([[0, 4], [0, 12]])
+assert(isOnStageDeck(frontOpen), `player could not walk onto stage after gate opened (ended at ${frontOpen.x.toFixed(2)}, ${frontOpen.y.toFixed(2)}, ${frontOpen.z.toFixed(2)})`)
+
 console.log(
-  `PASS: pickupHeightTolerance=${CONFIG.collectibles.pickupHeightTolerance}, pedal floor=blocked / case-top=ok, floor items=ok, gateBox.maxY=${npcSystem.gateBox.maxY}.`,
+  `PASS: pickupHeightTolerance=${CONFIG.collectibles.pickupHeightTolerance}, pedal floor=blocked / case-top=ok, floor items=ok, gateBox.maxY=${npcSystem.gateBox.maxY}, flanks=sealed, gateOpen=ok.`,
 )
