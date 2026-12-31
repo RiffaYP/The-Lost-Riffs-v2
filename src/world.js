@@ -469,10 +469,9 @@ export function createWorld(scene, qualityKey = 'high') {
       drape.position.set(side * (7.8 - i * 0.55), 3.3, 18.2 - i * 0.08)
       scene.add(drape)
     }
-    const wingCurtain = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.6, 8.2), curtainMat)
-    wingCurtain.position.set(side * 8.15, 3.3, 14.5)
-    wingCurtain.castShadow = true
-    scene.add(wingCurtain)
+    const wingCurtain = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.6, 10.2), curtainMat)
+    wingCurtain.position.set(side * 8.15, 3.3, 14.9)
+    addSolidBox(wingCurtain, 0.5, 6.6, 10.2, { walkable: false, label: `stage-wing-${side < 0 ? 'west' : 'east'}` })
   }
 
   // Stage backdrop banner
@@ -688,6 +687,35 @@ export function createWorld(scene, qualityKey = 'high') {
   }
   addBarrierSegment(-10.4, -3.0, 7.6)
   addBarrierSegment(3.0, 10.4, 7.6)
+
+  // Side crowd-barrier rails sealing both stage flanks from front barrier to wing curtains
+  function addSideBarrierSegment(x, z1, z2) {
+    const len = z2 - z1
+    const cz = (z1 + z2) / 2
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), ironMat)
+    railTop.position.set(x, 1.05, cz)
+    scene.add(railTop)
+    const railMid = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, len), ironMat)
+    railMid.position.set(x, 0.55, cz)
+    scene.add(railMid)
+    for (let pz = z1; pz <= z2 + 0.01; pz += len / 2) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.08, 8), ironMat)
+      post.position.set(x, 0.54, pz)
+      scene.add(post)
+    }
+    solidBoxes.push({
+      minX: x - 0.18,
+      maxX: x + 0.18,
+      minY: 0,
+      maxY: 4.0,
+      minZ: z1,
+      maxZ: z2,
+      walkable: false,
+      label: `stage-flank-barrier-${x < 0 ? 'west' : 'east'}`,
+    })
+  }
+  addSideBarrierSegment(-8.15, 7.6, 10.2)
+  addSideBarrierSegment(8.15, 7.6, 10.2)
 
   // Removable velvet stanchion rope guarding the stage gate (controlled by Jason)
   const stanchionL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.02, 10), brassMat)
