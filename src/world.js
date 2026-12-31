@@ -964,6 +964,8 @@ export function createWorld(scene, qualityKey = 'high') {
   const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.48, 3.6), leatherMat)
   sofaBase.position.set(19.6, 0.24, 2.2)
   addSolidBox(sofaBase, 1.15, 0.95, 3.6, { label: 'greenroom-sofa' })
+  solidBoxes[solidBoxes.length - 1].minY = 0
+  solidBoxes[solidBoxes.length - 1].maxY = 0.95
   const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.88, 3.6), leatherMat)
   sofaBack.position.set(20.06, 0.68, 2.2)
   scene.add(sofaBack)
@@ -1019,21 +1021,32 @@ export function createWorld(scene, qualityKey = 'high') {
   standG.add(upright)
   scene.add(standG)
 
-  // Vanity mirror framed with warm tungsten bulbs
-  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.9, 1.4), trimWoodMat)
-  mirrorFrame.position.set(16.2, 1.65, 11.4)
-  mirrorFrame.rotation.y = Math.PI / 2
+  // Backstage vanity dressing table + mirror framed with warm tungsten bulbs
+  const vanityDesk = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.1, 0.68), darkWoodMat)
+  vanityDesk.position.set(16.2, 0.74, 11.15)
+  addSolidBox(vanityDesk, 1.75, 0.8, 0.68, { label: 'vanity-table' })
+  solidBoxes[solidBoxes.length - 1].minY = 0
+  solidBoxes[solidBoxes.length - 1].maxY = 2.65
+  for (const [lx, lz] of [[-0.78, -0.26], [0.78, -0.26], [-0.78, 0.26], [0.78, 0.26]]) {
+    const vLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), trimWoodMat)
+    vLeg.position.set(16.2 + lx, 0.36, 11.15 + lz)
+    vLeg.castShadow = true
+    scene.add(vLeg)
+  }
+  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.82, 0.12), trimWoodMat)
+  mirrorFrame.position.set(16.2, 1.7, 11.42)
+  mirrorFrame.castShadow = true
   scene.add(mirrorFrame)
   const mirrorGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.2, 1.65),
+    new THREE.PlaneGeometry(1.24, 1.58),
     new THREE.MeshStandardMaterial({ color: 0x8f887d, roughness: 0.14, metalness: 0.9 }),
   )
-  mirrorGlass.position.set(16.2, 1.65, 11.32)
+  mirrorGlass.position.set(16.2, 1.7, 11.35)
   mirrorGlass.rotation.y = Math.PI
   scene.add(mirrorGlass)
   for (let i = 0; i < 4; i++) {
     const vb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bulbMat)
-    vb.position.set(15.65 + i * 0.37, 2.52, 11.32)
+    vb.position.set(15.65 + i * 0.37, 2.52, 11.35)
     scene.add(vb)
   }
 
